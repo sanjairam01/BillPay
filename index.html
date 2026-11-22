@@ -1556,7 +1556,8 @@ $('cList').addEventListener('click',e=>{
 
 
 /* ---- Settings & Encrypted PIN Confirmation Logic ---- */
-let pendingResetAction = null;
+let pendingSettingsAction = null;
+let pendingSettingsPayload = null;
 
 
 async function safeDeleteBill(no){
@@ -1639,16 +1640,39 @@ function openSettings(){
 }
 function closeSettings(){
  $('settingsModal').hidden = true;
+ if ($('confirmPinModal') && !$('confirmPinModal').hidden) {
+  closeConfirmModal();
+ }
 }
 
-function openConfirmModal(type){
- pendingResetAction = type;
+function openConfirmModal(type, payload = null){
+ pendingSettingsAction = type;
+ pendingSettingsPayload = payload;
  const isAll = type === 'all';
- $('cpmTitle').textContent = isAll ? 'Reset All Data' : 'Reset Bill Count';
- $('cpmDesc').textContent = isAll
-  ? 'WARNING: This will permanently delete ALL saved bills, drafts, and counters. Enter your 4-digit PIN to confirm.'
-  : 'This will reset automatic numbering sequence back to 1 for this year. Enter your 4-digit PIN to confirm.';
- $('cpmConfirmBtn').textContent = isAll ? 'Wipe All Data' : 'Reset Counters';
+ const isCounters = type === 'counters';
+ const isRetention = type === 'retention';
+ const isSweep = type === 'sweep';
+
+ if (isAll) {
+  $('cpmTitle').textContent = 'Reset All Data';
+  $('cpmDesc').textContent = 'WARNING: This will permanently delete ALL saved bills, drafts, and counters. Enter your 4-digit PIN to confirm.';
+  $('cpmConfirmBtn').textContent = 'Wipe All Data';
+ } else if (isCounters) {
+  $('cpmTitle').textContent = 'Reset Bill Count';
+  $('cpmDesc').textContent = 'This will reset automatic numbering sequence back to 1 for this year. Enter your 4-digit PIN to confirm.';
+  $('cpmConfirmBtn').textContent = 'Reset Counters';
+ } else if (isRetention) {
+  const val = payload;
+  const label = val === 'never' ? 'Never Expire' : (val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day');
+  $('cpmTitle').textContent = 'Change Retention Period';
+  $('cpmDesc').textContent = `Change automatic data expiration to "${label}". Enter your 4-digit PIN to confirm.`;
+  $('cpmConfirmBtn').textContent = 'Confirm Change';
+ } else if (isSweep) {
+  $('cpmTitle').textContent = 'Purge Expired Records';
+  $('cpmDesc').textContent = 'Permanently purge all records that have exceeded their retention period. Enter your 4-digit PIN to confirm.';
+  $('cpmConfirmBtn').textContent = 'Purge Now';
+ }
+
  $('cpmConfirmBtn').disabled = true;
  $('cpmErr').hidden = true;
  $('cpmCard').classList.remove('shake');
@@ -1661,7 +1685,11 @@ function openConfirmModal(type){
 
 function closeConfirmModal(){
  $('confirmPinModal').hidden = true;
- pendingResetAction = null;
+ if (pendingSettingsAction === 'retention' && $('retentionSelect')) {
+  $('retentionSelect').value = String(getConfiguredRetentionYears());
+ }
+ pendingSettingsAction = null;
+ pendingSettingsPayload = null;
  $('cpmPinInput').value = '';
 }
 
@@ -1683,49 +1711,17 @@ $('btnResetCounters').addEventListener('click', () => openConfirmModal('counters
 $('btnResetAll').addEventListener('click', () => openConfirmModal('all'));
 
 if ($('retentionSelect')) {
- $('retentionSelect').addEventListener('change', async e => {
-  const val = e.target.value;
-  setConfiguredRetentionYears(val);
-  updateRetentionDesc();
-  try {
-   await saveSettings({ retentionYears: val });
-   msg('✓ Retention set: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
-  } catch(err) {
-   console.warn('saveSettings error:', err);
-  }
+ $('retentionSelect').addEventListener('change', e => {
+  const newVal = e.target.value;
+  const currVal = String(getConfiguredRetentionYears());
+  if (newVal === currVal) return;
+  openConfirmModal('retention', newVal);
  });
 }
 
 if ($('btnSweepExpired')) {
- $('btnSweepExpired').addEventListener('click', async () => {
-  const btn = $('btnSweepExpired');
-  btn.disabled = true;
-  btn.textContent = 'Sweeping…';
-  try {
-   const purgedCloud = await sweepExpiredRecords();
-   let purgedRAM = 0;
-   for (const no in allBills) {
-    if (isRecordExpired(allBills[no])) {
-     delete allBills[no];
-     purgedRAM++;
-    }
-   }
-   for (const k of ['lz', 'ksc', 'sg']) {
-    if (memDrafts[k]) {
-     const before = memDrafts[k].length;
-     memDrafts[k] = memDrafts[k].filter(d => !isRecordExpired(d));
-     purgedRAM += (before - memDrafts[k].length);
-    }
-   }
-   renderDrafts();
-   if ($('cal') && !$('cal').hidden) renderCal(0);
-   msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedRAM} session records purged`);
-  } catch(err) {
-   msg('Sweep notice: ' + (err.message || 'Complete'));
-  } finally {
-   btn.disabled = false;
-   btn.textContent = 'Sweep Expired Now';
-  }
+ $('btnSweepExpired').addEventListener('click', () => {
+  openConfirmModal('sweep');
  });
 }
 
@@ -1773,7 +1769,7 @@ async function handleConfirmAction(){
 
  // Authorization confirmed! Execute selected reset:
  try {
-  if (pendingResetAction === 'counters') {
+  if (pendingSettingsAction === 'counters') {
     // Reset bill counters back to 1
     const yNow = yr();
     for (const k of ['lz', 'ksc', 'sg']) {
@@ -1797,7 +1793,7 @@ async function handleConfirmAction(){
     closeConfirmModal();
     closeSettings();
     msg('✓ Bill numbering sequence successfully reset to 1');
-   } else if (pendingResetAction === 'all') {
+   } else if (pendingSettingsAction === 'all') {
     // Reset all data completely
     allBills = {};
     window.allBills = {};
@@ -1829,6 +1825,51 @@ async function handleConfirmAction(){
     closeConfirmModal();
     closeSettings();
     msg('✓ All billing data successfully wiped and reset');
+   } else if (pendingSettingsAction === 'retention') {
+    const val = pendingSettingsPayload;
+    setConfiguredRetentionYears(val);
+    updateRetentionDesc();
+    try {
+     await saveSettings({ retentionYears: val });
+     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
+    } catch(err) {
+     console.warn('saveSettings error:', err);
+    }
+    closeConfirmModal();
+   } else if (pendingSettingsAction === 'sweep') {
+    closeConfirmModal();
+    const btn = $('btnSweepExpired');
+    if (btn) {
+     btn.disabled = true;
+     btn.textContent = 'Sweeping…';
+    }
+    try {
+     const purgedCloud = await sweepExpiredRecords();
+     let purgedRAM = 0;
+     for (const no in allBills) {
+      if (isRecordExpired(allBills[no])) {
+       delete allBills[no];
+       purgedRAM++;
+      }
+     }
+     for (const k of ['lz', 'ksc', 'sg']) {
+      if (memDrafts[k]) {
+       const before = memDrafts[k].length;
+       memDrafts[k] = memDrafts[k].filter(d => !isRecordExpired(d));
+       purgedRAM += (before - memDrafts[k].length);
+      }
+     }
+     renderDrafts();
+     if ($('cal') && !$('cal').hidden) renderCal(0);
+     msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedRAM} session records purged`);
+    } catch(err) {
+     msg('Sweep notice: ' + (err.message || 'Complete'));
+    } finally {
+     if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Sweep Expired Now';
+     }
+    }
    }
  } catch(err) {
   msg('Reset error: ' + (err.message || 'Action failed'));
