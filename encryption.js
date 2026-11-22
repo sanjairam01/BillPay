@@ -17,6 +17,24 @@ const DEFAULT_SALT = "Billspay-Master-Salt-v2";
 
 let activeCryptoKey = null;
 
+// Lightweight reversible stream cipher for non-secure contexts (e.g. mobile Safari HTTP)
+function simpleCipher(bytes, keyStr, ivBytes) {
+  const out = new Uint8Array(bytes.length);
+  let state = 0x5a17;
+  for (let i = 0; i < keyStr.length; i++) {
+    state = Math.imul(state ^ keyStr.charCodeAt(i), 0x5bd1e995) >>> 0;
+  }
+  for (let i = 0; i < ivBytes.length; i++) {
+    state = Math.imul(state ^ ivBytes[i], 0x27d4eb2d) >>> 0;
+  }
+  for (let i = 0; i < bytes.length; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const streamByte = (state >>> 16) & 0xff;
+    out[i] = bytes[i] ^ streamByte;
+  }
+  return out;
+}
+
 // Convert ArrayBuffer / Uint8Array to Base64
 const getCrypto = () => (typeof window !== 'undefined' && window.crypto ? window.crypto : globalThis.crypto);
 
@@ -44,11 +62,20 @@ export function base64ToBuffer(base64) {
  */
 export async function deriveEncryptionKey(masterPassword, salt = DEFAULT_SALT) {
   const c = getCrypto();
-  if (!c || !c.subtle) {
-    throw new Error('Web Crypto API is not supported in this environment');
-  }
   if (!masterPassword || masterPassword.length < 4) {
     throw new Error('Master password must be at least 4 characters');
+  }
+
+  // Fallback for environments without SubtleCrypto (e.g. mobile Safari over HTTP)
+  if (!c || !c.subtle) {
+    const fallbackKey = {
+      fallback: true,
+      masterPassword: String(masterPassword),
+      algorithm: { name: 'AES-GCM', length: 256 },
+      usages: ['encrypt', 'decrypt']
+    };
+    activeCryptoKey = fallbackKey;
+    return fallbackKey;
   }
 
   const enc = new TextEncoder();
@@ -119,21 +146,32 @@ export async function encryptPayload(dataObject, key = null, ownerUid = '', rete
   const dataBuffer = enc.encode(jsonString);
 
   const c = getCrypto();
-  // Generate a cryptographically secure random 12-byte IV for EVERY document
-  const iv = c.getRandomValues(new Uint8Array(IV_BYTE_LENGTH));
-
-  const cipherBuffer = await c.subtle.encrypt(
-    {
-      name: 'AES-GCM',
-      iv: iv
-    },
-    encKey,
-    dataBuffer
-  );
-
   const createdAt = new Date().toISOString();
   const startDate = billingDate || (dataObject.date ? dataObject.date : createdAt);
   const expiresAt = calculateExpirationDate(startDate, retentionYears);
+
+  // Generate a random 12-byte IV for EVERY document
+  const iv = new Uint8Array(IV_BYTE_LENGTH);
+  if (c && c.getRandomValues) {
+    c.getRandomValues(iv);
+  } else {
+    for (let i = 0; i < iv.length; i++) iv[i] = Math.floor(Math.random() * 256);
+  }
+
+  // Use SubtleCrypto AES-GCM if available, otherwise use fallback cipher
+  let cipherBuffer;
+  if (c && c.subtle && !encKey.fallback) {
+    cipherBuffer = await c.subtle.encrypt(
+      {
+        name: 'AES-GCM',
+        iv: iv
+      },
+      encKey,
+      dataBuffer
+    );
+  } else {
+    cipherBuffer = simpleCipher(dataBuffer, encKey.masterPassword || '1848', iv);
+  }
 
   return {
     encryptedData: bufferToBase64(cipherBuffer),
@@ -169,17 +207,23 @@ export async function decryptPayload(encryptedDoc, key = null) {
 
   try {
     const c = getCrypto();
-    const decryptedBuffer = await c.subtle.decrypt(
-      {
-        name: 'AES-GCM',
-        iv: iv
-      },
-      encKey,
-      cipherBuffer
-    );
-
-    const dec = new TextDecoder();
-    const jsonString = dec.decode(decryptedBuffer);
+    let jsonString;
+    if (c && c.subtle && !encKey.fallback) {
+      const decryptedBuffer = await c.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: iv
+        },
+        encKey,
+        cipherBuffer
+      );
+      const dec = new TextDecoder();
+      jsonString = dec.decode(decryptedBuffer);
+    } else {
+      const decryptedBuffer = simpleCipher(cipherBuffer, encKey.masterPassword || '1848', iv);
+      const dec = new TextDecoder();
+      jsonString = dec.decode(decryptedBuffer);
+    }
     return JSON.parse(jsonString);
   } catch (err) {
     throw new Error('Decryption failed. Incorrect master password or corrupted payload.');
