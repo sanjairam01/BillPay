@@ -739,6 +739,11 @@ function runLocalCleanup() {
       if (Number(y) < cy) delete ctr[k][y];
     }
   }
+  for (const k in issued) {
+    for (const y in issued[k]) {
+      if (Number(y) < cy) delete issued[k][y];
+    }
+  }
   getDr();
 }
 
@@ -889,6 +894,9 @@ const issuedN=(k,y)=>{
   const bKey=b.key||(String(no).includes('KSC')?'ksc':String(no).includes('SG')?'sg':'lz');
   if(bKey===k&&re.test(no))set.add(no.toUpperCase());
  }
+ (issued[k] && issued[k][y] || []).forEach(no => {
+  if(re.test(no)) set.add(no.toUpperCase());
+ });
  return set.size;
 };
 let key=null,biz={},items=[{d:'',a:''}],editId=null,editNo=null,manualNo=null,lastNo='';
@@ -907,8 +915,8 @@ function yr(){return($('date').value||'').slice(0,4)||String(nowYear())}
 const curNo=()=>manualNo||num(key,yr());
 function fmtDate(v){if(!v)return'';const[y,m,d]=v.split('-').map(Number);return MON[m-1]+' '+d+', '+y}
 function totals(k){
- const ys=new Set(Object.keys(issued[k]||{}));ys.add(String(nowYear()));
- return[...ys].sort().reverse().map(y=>`<div>${y} = <b class="cu">${issuedN(k,y)}</b></div>`).join('');
+ const cy=String(nowYear());
+ return `<div>${cy} = <b class="cu">${issuedN(k,cy)}</b></div>`;
 }
 function home(){
  const tot=Object.keys(B).reduce((s,k)=>s+cnt(k,nowYear())-1,0);
