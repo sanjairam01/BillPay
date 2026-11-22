@@ -1,0 +1,26 @@
+# Environment & credentials
+.env
+.env.local
+*.local
+
+# Operating System Files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Temporary & Log files
+*.log
+*.pdf
+test_*.js
+dom.html
+screenshot.png
+
+# Excel reference files
+*.xls
+*.xlsx
+
+# Node
+node_modules/
+npm-debug.log*

@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Strict schema check for encrypted document envelopes
+    function isValidEncryptedEnvelope(userId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['encryptedData', 'iv', 'version', 'createdAt', 'ownerUid'])
+        && data.ownerUid == userId
+        && data.encryptedData is string
+        && data.iv is string
+        && data.version is int
+        // Enforce that private plaintext fields are NEVER sent to Firestore
+        && !data.keys().hasAny(['items', 'customerName', 'customerPhone', 'bank', 'accountNumber', 'upi', 'phone', 'email', 'price', 'subtotal', 'total']);
+    }
+
+    // Top-level users collection: only accessible by the owner
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      // Bills subcollection
+      match /bills/{billId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidEncryptedEnvelope(userId);
+      }
+
+      // Drafts subcollection
+      match /drafts/{draftId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidEncryptedEnvelope(userId);
+      }
+
+      // Business details subcollection
+      match /businesses/{businessId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidEncryptedEnvelope(userId);
+      }
+
+      // Settings subcollection
+      match /settings/{settingId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidEncryptedEnvelope(userId);
+      }
+
+      // Customers subcollection (if used)
+      match /customers/{customerId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidEncryptedEnvelope(userId);
+      }
+
+      // Catch-all for any other user-scoped subcollections
+      match /{allSubcollections=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Disallow any access to un-scoped documents
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
