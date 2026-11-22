@@ -1286,7 +1286,7 @@ $('pdf').onclick=async()=>{
  }catch(e){msg(e&&e.code==='declined'?'Save cancelled':'Could not make the PDF. Use Print and choose Save as PDF.')}
  btn.disabled=false;btn.classList.remove('busy');
 };
-const AUTH_CANARY={iv:'bfwRUVHLGmleaMX/',ct:'CKxziOjNfVGdY3e055Jf6Y36X4NC/6dXdjM4kU32r2MKQgBBtMUpwMhgXA=='};
+const AUTH_CANARY={iv:'V4YhHCp+6qRnfsSw',ct:'a/l9z7eRjhBbmI4goa9NQDVArZBlNk3xlzQ6n5VbpV1KRG9WaQAukKmCHQ=='};
 async function verifyAndUnlock(pin){
  try{
   const key=await deriveEncryptionKey(pin,'BillPay-Secure-Salt-v1');
