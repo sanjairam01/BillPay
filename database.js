@@ -300,8 +300,16 @@ export async function getBusinessDetails() {
  */
 export async function saveSettings(settingsData) {
   const user = requireAuthUser();
+  let merged = settingsData;
+  try {
+    const existing = await getSettings();
+    if (existing && typeof existing === 'object') {
+      merged = Object.assign({}, existing, settingsData);
+    }
+  } catch (e) {}
+
   const encryptedEnvelope = await encryptPayload(
-    settingsData,
+    merged,
     null,
     user.uid,
     'never',
@@ -346,19 +354,23 @@ export async function resetCloudCounters() {
 export async function resetAllCloudData() {
   const user = requireAuthUser();
   
-  // 1. Delete all bills in batch
+  // 1. Delete all bills in batch chunks of 400
   const billsCol = getUserCollection("bills");
   const billsSnap = await getDocs(billsCol);
-  const batch1 = writeBatch(db);
-  billsSnap.docs.forEach(d => batch1.delete(d.ref));
-  await batch1.commit();
+  for (let i = 0; i < billsSnap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    billsSnap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+    await batch.commit();
+  }
 
-  // 2. Delete all drafts in batch
+  // 2. Delete all drafts in batch chunks of 400
   const draftsCol = getUserCollection("drafts");
   const draftsSnap = await getDocs(draftsCol);
-  const batch2 = writeBatch(db);
-  draftsSnap.docs.forEach(d => batch2.delete(d.ref));
-  await batch2.commit();
+  for (let i = 0; i < draftsSnap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    draftsSnap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+    await batch.commit();
+  }
 
   // 3. Reset settings/counters
   await resetCloudCounters();
@@ -371,16 +383,19 @@ export async function resetAllCloudData() {
 // ==========================================
 
 /**
- * Batch delete a list of expired document IDs
+ * Batch delete a list of expired document IDs (chunked at 400 docs per batch)
  */
 async function deleteExpiredDocBatch(collectionName, docIds) {
   if (!docIds || !docIds.length) return;
-  const batch = writeBatch(db);
-  docIds.forEach(id => {
-    const ref = getUserDoc(collectionName, id);
-    batch.delete(ref);
-  });
-  await batch.commit();
+  for (let i = 0; i < docIds.length; i += 400) {
+    const chunk = docIds.slice(i, i + 400);
+    const batch = writeBatch(db);
+    chunk.forEach(id => {
+      const ref = getUserDoc(collectionName, id);
+      batch.delete(ref);
+    });
+    await batch.commit();
+  }
 }
 
 /**

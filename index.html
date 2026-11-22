@@ -307,7 +307,8 @@ body.locked .home,body.locked .wrap{filter:none}
 .clk-settings-btn svg{color:var(--ac);transition:transform .3s ease}
 .clk-settings-btn:hover svg{transform:rotate(45deg)}
 
-#settingsModal,#confirmPinModal{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 65%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
+#settingsModal{position:fixed;inset:0;z-index:102;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 65%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
+#confirmPinModal{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 65%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
 .sm-card{width:100%;max-width:540px;max-height:88vh;overflow-y:auto;background:color-mix(in srgb,var(--card) 95%,transparent);border:1px solid var(--bd);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.1);padding:24px;animation:calPop .4s cubic-bezier(.2,.9,.3,1.15)}
 .sm-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--bd)}
 .sm-title{display:flex;align-items:center;gap:10px}
@@ -1225,7 +1226,7 @@ $('next').onclick = async () => {
   if(numPart>0)syncCountBill(key,no,y,numPart+1);
   msg('Saved as draft '+no+' – kept for 7 days');
  }
- await putDr(d);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);document.querySelector('.panel').scrollTop=0;
+ await putDr(d);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
 };
 $('pdf').onclick=async()=>{
  const btn=$('pdf');btn.disabled=true;btn.classList.add('busy');msg('Preparing PDF…');
@@ -1569,6 +1570,14 @@ async function safeDeleteBill(no){
   if(allBills&&allBills[no]){
    delete allBills[no];
   }
+  for (const k in issued) {
+   for (const y in issued[k]) {
+    if (Array.isArray(issued[k][y])) {
+     issued[k][y] = issued[k][y].filter(item => String(item).toUpperCase() !== String(no).toUpperCase());
+    }
+   }
+  }
+  putIssued();
   await deleteBill(no);
 
   let drChanged=false;
@@ -1706,6 +1715,16 @@ $('settingsCloseBtn').addEventListener('click', closeSettings);
 $('settingsModal').addEventListener('pointerdown', e => { if (e.target === $('settingsModal')) closeSettings(); });
 $('cpmCancelBtn').addEventListener('click', closeConfirmModal);
 $('confirmPinModal').addEventListener('pointerdown', e => { if (e.target === $('confirmPinModal')) closeConfirmModal(); });
+if ($('cpmDots')) $('cpmDots').addEventListener('click', () => $('cpmPinInput').focus());
+document.addEventListener('keydown', e => {
+ if (e.key === 'Escape') {
+  if ($('confirmPinModal') && !$('confirmPinModal').hidden) {
+   closeConfirmModal();
+  } else if ($('settingsModal') && !$('settingsModal').hidden) {
+   closeSettings();
+  }
+ }
+});
 
 $('btnResetCounters').addEventListener('click', () => openConfirmModal('counters'));
 $('btnResetAll').addEventListener('click', () => openConfirmModal('all'));
@@ -1827,15 +1846,13 @@ async function handleConfirmAction(){
     msg('✓ All billing data successfully wiped and reset');
    } else if (pendingSettingsAction === 'retention') {
     const val = pendingSettingsPayload;
+    closeConfirmModal();
     setConfiguredRetentionYears(val);
     updateRetentionDesc();
-    try {
-     await saveSettings({ retentionYears: val });
-     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
-    } catch(err) {
-     console.warn('saveSettings error:', err);
-    }
-    closeConfirmModal();
+    msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
+    saveSettings({ retentionYears: val }).catch(err => {
+     console.warn('saveSettings notice:', err.message);
+    });
    } else if (pendingSettingsAction === 'sweep') {
     closeConfirmModal();
     const btn = $('btnSweepExpired');
