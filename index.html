@@ -1223,18 +1223,47 @@ function flashNo(){const n=$('no');n.classList.remove('flash');void n.offsetWidt
 function resolveCanonicalBillNo(raw,curK){
  if(!raw)return {no:'',isFull:false};
  const t=raw.trim();
+ const knownCodes=Object.keys(B).map(k=>B[k].code);
  const mFull=t.match(/^(\d{4})([A-Z]+)(\d+)$/i);
- if(mFull)return {y:mFull[1],code:mFull[2].toUpperCase(),num:+mFull[3],no:mFull[1]+mFull[2].toUpperCase()+(+mFull[3]),isFull:true};
+ if(mFull){
+  const code=mFull[2].toUpperCase();
+  return {y:mFull[1],code,num:+mFull[3],no:mFull[1]+code+(+mFull[3]),isFull:true};
+ }
  const mCode=t.match(/^([A-Z]+)(\d+)$/i);
- if(mCode)return {y:yr(),code:mCode[1].toUpperCase(),num:+mCode[2],no:yr()+mCode[1].toUpperCase()+(+mCode[2]),isFull:true};
+ if(mCode&&knownCodes.includes(mCode[1].toUpperCase())){
+  const code=mCode[1].toUpperCase();
+  return {y:yr(),code,num:+mCode[2],no:yr()+code+(+mCode[2]),isFull:true};
+ }
  const mDigit=t.match(/^(\d+)$/);
- if(mDigit&&t.length<=3&&B[curK]){
+ if(mDigit&&t.length<=4&&B[curK]){
   return {y:yr(),code:B[curK].code,num:+mDigit[1],no:yr()+B[curK].code+(+mDigit[1]),isFull:true};
  }
  return {no:t.toUpperCase(),isFull:false};
 }
 
-function applyBillLookup(rawVal){
+function findSavedBillByCandidates(candidates){
+ for(const cand of candidates){
+  if(!cand)continue;
+  const up=String(cand).trim().toUpperCase();
+  if(!up)continue;
+  if(allBills[cand]&&allBills[cand].f)return allBills[cand];
+  for(const kNo in (allBills||{})){
+   const b=allBills[kNo];
+   if(!b)continue;
+   if(String(kNo).toUpperCase()===up||String(b.no||'').toUpperCase()===up){
+    if(b.f)return b;
+   }
+  }
+  const drs=getDr();
+  for(const bk in drs){
+   const found=(drs[bk]||[]).find(d=>d&&String(d.no||'').toUpperCase()===up&&d.f);
+   if(found)return {no:found.no,f:found.f,id:found.id,key:bk,isDraft:true};
+  }
+ }
+ return null;
+}
+
+async function applyBillLookup(rawVal,fromBlur=false){
  if(!rawVal){
   manualNo=null;
   editId=null;
@@ -1243,45 +1272,39 @@ function applyBillLookup(rawVal){
   draw();
   return;
  }
- const res=resolveCanonicalBillNo(rawVal,key);
- if(!res.no)return;
- const target=res.no;
+ const trimmed=rawVal.trim();
+ const res=resolveCanonicalBillNo(trimmed,key);
+ const candidates=[trimmed.toUpperCase(), res.no].filter((v,i,a)=>v&&a.indexOf(v)===i);
 
- // Switch business if the bill number belongs to another business (LZ, KSC, SG)
- if(res.code){
-  const targetKey=Object.keys(B).find(k=>B[k].code===res.code);
-  if(targetKey&&targetKey!==key){
-   key=targetKey;
-   location.hash='#'+targetKey;
-   biz=loadBiz(targetKey);
-   fillBizForm();
-  }
+ let match=findSavedBillByCandidates(candidates);
+ if(!match){
+  // Fallback: fetch latest saved bills from server/vault in case saved from another tab/device
+  try{
+   const sr=await apiFetch('/api/data',{cache:'no-store'});
+   if(sr&&sr.ok){
+    const j=await sr.json();
+    if(j&&j.ok&&j.data&&j.data.bills){
+     for(const no in j.data.bills){
+      if(j.data.bills[no]&&!isRecordExpired(j.data.bills[no]))allBills[no]=j.data.bills[no];
+     }
+     window.allBills=allBills;
+     rebuildIssuedFromBills();
+    }
+   }
+  }catch(e){}
+  if(!match)match=findSavedBillByCandidates(candidates);
  }
 
- // Look up in allBills (exact or case-insensitive)
- let match=allBills[target];
- if(!match){
-  for(const no in allBills){
-   if(no.toUpperCase()===target){
-    match=allBills[no];
-    break;
-   }
-  }
- }
- // Look up in drafts across all businesses
- if(!match){
-  const drs=getDr();
-  for(const bk in drs){
-   const found=(drs[bk]||[]).find(d=>String(d.no).toUpperCase()===target);
-   if(found){
-    match={no:found.no,f:found.f,id:found.id,key:bk,isDraft:true};
-    break;
-   }
-  }
+ const target=(match&&match.no)||res.no||trimmed.toUpperCase();
+ const targetKey=(match&&match.key&&B[match.key])?match.key:(res.code?Object.keys(B).find(k=>B[k].code===res.code):null);
+ if(targetKey&&targetKey!==key){
+  key=targetKey;
+  location.hash='#'+targetKey;
+  biz=loadBiz(targetKey);
+  fillBizForm();
  }
 
  if(match&&match.f){
-  // PREVIOUS BILL FOUND: Fill all previous details
   const f=match.f;
   if(f.date)$('date').value=f.date;
   $('cid').value=f.cid!=null?f.cid:defCid($('date').value);
@@ -1303,30 +1326,32 @@ function applyBillLookup(rawVal){
   editId=match.no||match.id;
   editNo=match.no;
   manualNo=match.no;
-  if($('no'))$('no').value=match.no;
+  if($('no')&&(fromBlur||document.activeElement!==$('no')))$('no').value=match.no;
   syncOpt();draw();
   msg('Loaded bill '+match.no+' – saved details shown');
  }else{
-  // NEW BILL: Clean / empty the form completely
-  $('to').value='';
-  $('cm').value='';
-  items=[{d:'',a:''}];
-  renderItems();
-  $('gstOn').checked=false;
-  $('accOn').checked=false;
-  $('disOn').checked=false;
-  $('disVal').value=0;
-  $('gstRate').value=18;
-  $('date').value=todayStr();
-  curYr=yr();
-  $('cid').value=defCid($('date').value);
-  $('by').value='SUJITH P';
+  const newNo=res.isFull?res.no:trimmed.toUpperCase();
+  if(editId!==null){
+   $('to').value='';
+   $('cm').value='';
+   items=[{d:'',a:''}];
+   renderItems();
+   $('gstOn').checked=false;
+   $('accOn').checked=false;
+   $('disOn').checked=false;
+   $('disVal').value=0;
+   $('gstRate').value=18;
+   $('date').value=todayStr();
+   curYr=yr();
+   $('cid').value=defCid($('date').value);
+   $('by').value='SUJITH P';
+  }
   editId=null;
   editNo=null;
-  manualNo=target;
-  if($('no'))$('no').value=target;
+  manualNo=newNo;
+  if($('no')&&(fromBlur||document.activeElement!==$('no')))$('no').value=newNo;
   syncOpt();draw();
-  msg('New bill '+target+' – clean form ready');
+  if(fromBlur)msg('New bill '+newNo+' – ready');
  }
 }
 
@@ -1336,12 +1361,13 @@ function onTypedNo(val){
  draw();
  clearTimeout(lookupTimer);
  if(!trimmed){
-  lookupTimer=setTimeout(()=>applyBillLookup(''),250);
+  lookupTimer=setTimeout(()=>applyBillLookup('',false),300);
   return;
  }
  const res=resolveCanonicalBillNo(trimmed,key);
- if(res.isFull){
-  lookupTimer=setTimeout(()=>applyBillLookup(trimmed),280);
+ const exactMatch=findSavedBillByCandidates([trimmed.toUpperCase(),res.no]);
+ if(exactMatch||res.isFull){
+  lookupTimer=setTimeout(()=>applyBillLookup(trimmed,false),350);
  }
 }
 
@@ -1352,14 +1378,14 @@ $('no').addEventListener('blur',()=>{
  if(!trimmed){
   manualNo=null;editId=null;editNo=null;resetForm();draw();
  }else{
-  applyBillLookup(trimmed);
+  applyBillLookup(trimmed,true);
  }
 });
 $('no').addEventListener('keydown',e=>{
  if(e.key==='Enter'){
   e.preventDefault();
   clearTimeout(lookupTimer);
-  applyBillLookup($('no').value.trim());
+  applyBillLookup($('no').value.trim(),true);
  }
 });
 
@@ -1777,7 +1803,7 @@ $('cList').addEventListener('click',e=>{
  location.hash='#'+found.key;
  setTimeout(()=>{
   $('no').value=found.no;
-  onTypedNo(found.no);
+  applyBillLookup(found.no,true);
   window.scrollTo(0,0);
   const panel=document.querySelector('.panel');
   if(panel)panel.scrollTop=0;
