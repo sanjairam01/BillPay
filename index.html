@@ -589,7 +589,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
 <div class="wrap" id="app" hidden inert>
  <div class="panel">
   <div class="ph"><a class="back" href="#">← All businesses</a>
-   <div class="fh"><img id="fl" alt=""><div class="ft"><h2 id="bn"></h2><span class="chip" id="chip"></span></div><div class="gt"><small>TOTAL</small><b id="gt">0</b></div></div>
+   <div class="fh"><img id="fl" alt=""><div class="ft"><h2 id="bn"></h2><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="chip" id="chip"></span><span class="chip" id="billCountChip" title="Total bills in selected year"></span></div></div><div class="gt"><small>TOTAL</small><b id="gt">0</b></div></div>
    <div class="pg" title="How complete this bill is"><i id="pgb"></i></div></div>
   <div class="sec" id="draftsSec" hidden><h3>Drafts · kept for 7 days</h3><div id="drafts"></div></div>
   <div class="hint" id="editBanner" hidden></div>
@@ -670,7 +670,7 @@ import {
   ensureAuthenticatedSession 
 } from "./authentication.js";
 
-import { getFirebaseConfig } from "./firebase-config.js";
+import { getFirebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
 // Expose key utilities on window for console and test interaction
 window.saveBill = saveBill;
@@ -750,98 +750,228 @@ function runLocalCleanup() {
   getDr();
 }
 
+function rebuildIssuedFromBills() {
+  issued = { lz: {}, ksc: {}, sg: {} };
+  for (const no in (allBills || {})) {
+    const b = allBills[no];
+    if (!b) continue;
+    const k = b.key || (String(no).includes('KSC') ? 'ksc' : String(no).includes('SG') ? 'sg' : 'lz');
+    const y = String(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : '') || nowYear());
+    if (!issued[k]) issued[k] = {};
+    if (!issued[k][y]) issued[k][y] = [];
+    if (!issued[k][y].includes(no)) issued[k][y].push(no);
+  }
+}
+
 async function initSync() {
+  if (!getActiveEncryptionKey()) return;
   updateSyncUI('connecting', 'Connecting…');
+  let serverOk = false;
+  let cloudOk = false;
+
+  // 1. Load from local / LAN Node server (db.json)
   try {
-    await ensureAuthenticatedSession();
-
-    // 1. Load Cloud Settings & Counters
-    const cloudSettings = await getSettings();
-    if (cloudSettings) {
-      if (cloudSettings.counters) {
-        for (const k of ['lz', 'ksc', 'sg']) {
-          ctr[k] = ctr[k] || {};
-          const sc = cloudSettings.counters[k] || {};
-          for (const y in sc) { ctr[k][y] = sc[y]; }
+    const res = await fetch('/api/data', { cache: 'no-store' });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.ok && json.data) {
+        const d = json.data;
+        if (d.counters) {
+          for (const k of ['lz', 'ksc', 'sg']) {
+            ctr[k] = ctr[k] || {};
+            const sc = d.counters[k] || {};
+            for (const y in sc) { ctr[k][y] = sc[y]; }
+          }
         }
-      }
-      if (cloudSettings.retentionYears) {
-        setConfiguredRetentionYears(cloudSettings.retentionYears);
-        if ($('retentionSelect')) $('retentionSelect').value = String(cloudSettings.retentionYears);
-        updateRetentionDesc();
-      }
-    }
-
-    // 2. Load and decrypt bills from Cloud Firestore
-    const cloudBills = await getBills();
-    if (cloudBills && typeof cloudBills === 'object') {
-      allBills = {};
-      for (const no in cloudBills) {
-        const b = cloudBills[no];
-        if (!isRecordExpired(b)) {
-          allBills[no] = b;
+        if (d.bills && typeof d.bills === 'object') {
+          for (const no in d.bills) {
+            const b = d.bills[no];
+            if (b && !isRecordExpired(b)) {
+              allBills[no] = b;
+            }
+          }
+          window.allBills = allBills;
+          rebuildIssuedFromBills();
         }
-      }
-      window.allBills = allBills;
-    }
-
-    // 3. Load and decrypt drafts from Cloud Firestore
-    const cloudDrafts = await getDrafts();
-    if (cloudDrafts) {
-      for (const k of ['lz', 'ksc', 'sg']) {
-        memDrafts[k] = (cloudDrafts[k] || []).filter(d => !isRecordExpired(d));
-      }
-    }
-
-    // 4. Load business profiles
-    const cloudBiz = await getBusinessDetails();
-    if (cloudBiz) {
-      for (const k in cloudBiz) {
-        if (B[k] && cloudBiz[k]) Object.assign(B[k].def, cloudBiz[k]);
+        if (d.drafts) {
+          for (const k of ['lz', 'ksc', 'sg']) {
+            memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
+          }
+        }
+        if (d.biz) {
+          for (const k in d.biz) {
+            if (B[k] && d.biz[k]) Object.assign(B[k].def, d.biz[k]);
+          }
+        }
+        serverOk = true;
       }
     }
-
-    runLocalCleanup();
-    isOnline = true;
-    updateSyncUI('online', '🔒 Cloud Firestore (AES-256-GCM)');
-    renderDrafts();
-    return;
-  } catch(e) {
-    console.warn('initSync notice:', e.message);
+  } catch (e) {
+    console.warn('Server sync notice:', e.message);
   }
 
-  isOnline = false;
-  updateSyncUI('local', '🔒 Session Memory (AES-256-GCM)');
+  // 2. Load from Cloud Firestore if configured
+  if (isFirebaseConfigured()) {
+    try {
+      await ensureAuthenticatedSession();
+
+      const cloudSettings = await getSettings();
+      if (cloudSettings) {
+        if (cloudSettings.counters) {
+          for (const k of ['lz', 'ksc', 'sg']) {
+            ctr[k] = ctr[k] || {};
+            const sc = cloudSettings.counters[k] || {};
+            for (const y in sc) {
+              if (!ctr[k][y] || Number(sc[y]) > Number(ctr[k][y])) ctr[k][y] = sc[y];
+            }
+          }
+        }
+        if (cloudSettings.retentionYears) {
+          setConfiguredRetentionYears(cloudSettings.retentionYears);
+          if ($('retentionSelect')) $('retentionSelect').value = String(cloudSettings.retentionYears);
+          updateRetentionDesc();
+        }
+      }
+
+      const cloudBills = await getBills();
+      if (cloudBills && typeof cloudBills === 'object') {
+        for (const no in cloudBills) {
+          const b = cloudBills[no];
+          if (b && !isRecordExpired(b)) {
+            allBills[no] = b;
+          }
+        }
+        window.allBills = allBills;
+        rebuildIssuedFromBills();
+      }
+
+      const cloudDrafts = await getDrafts();
+      if (cloudDrafts) {
+        for (const k of ['lz', 'ksc', 'sg']) {
+          const merged = [...(memDrafts[k] || [])];
+          for (const dr of (cloudDrafts[k] || [])) {
+            if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) {
+              merged.push(dr);
+            }
+          }
+          memDrafts[k] = merged;
+        }
+      }
+
+      const cloudBiz = await getBusinessDetails();
+      if (cloudBiz) {
+        for (const k in cloudBiz) {
+          if (B[k] && cloudBiz[k]) Object.assign(B[k].def, cloudBiz[k]);
+        }
+      }
+
+      cloudOk = true;
+    } catch (e) {
+      console.warn('Cloud sync notice:', e.message);
+    }
+  }
+
+  runLocalCleanup();
+  isOnline = serverOk || cloudOk;
+  if (isOnline) {
+    updateSyncUI('online', serverOk && !cloudOk ? 'Saved on server (db.json)' : 'Saved online (Encrypted)');
+  } else {
+    updateSyncUI('local', 'Not saved online (Local session only)');
+  }
+
+  // Refresh UI immediately with synced data & counts
+  if (!key) {
+    home();
+  } else {
+    biz = loadBiz(key);
+    fillBizForm();
+    draw();
+    renderDrafts();
+  }
+  if ($('cal') && !$('cal').hidden) renderCal(0);
 }
 
 async function syncSaveBill(bData) {
   allBills[bData.no] = bData;
   window.allBills = allBills;
-  const retention = getConfiguredRetentionYears();
-  saveBill(bData, retention).then(() => {
-    isOnline = true;
-    updateSyncUI('online', '🔒 Cloud Firestore (AES-256-GCM)');
-  }).catch(e => {
-    console.warn('saveBill notice:', e.message);
-  });
+  liveTotal();
+  let serverSaved = false;
+  let cloudSaved = false;
+
+  try {
+    const res = await fetch('/api/save-bill', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        key: bData.key,
+        no: bData.no,
+        year: bData.year,
+        isDraft: !bData.isCounted,
+        isCounted: !!bData.isCounted,
+        f: bData.f
+      })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.ok) {
+        serverSaved = true;
+        if (json.counters && json.counters[bData.key]) {
+          Object.assign(ctr[bData.key] = ctr[bData.key] || {}, json.counters[bData.key]);
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Server saveBill notice:', e.message);
+  }
+
+  if (isFirebaseConfigured()) {
+    try {
+      const retention = getConfiguredRetentionYears();
+      await saveBill(bData, retention);
+      cloudSaved = true;
+    } catch (e) {
+      console.warn('Cloud saveBill notice:', e.message);
+    }
+  }
+
+  isOnline = serverSaved || cloudSaved;
+  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? 'Saved online' : 'Not saved online (Local session only)');
 }
 
 function syncCountBill(k, no, y, nextCount) {
   (async () => {
     try {
-      const currSettings = (await getSettings()) || {};
-      currSettings.counters = currSettings.counters || {};
-      currSettings.counters[k] = currSettings.counters[k] || {};
-      currSettings.counters[k][y] = nextCount;
-      await saveSettings(currSettings);
-    } catch(e){}
+      await fetch('/api/count-bill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: k, no, year: y, nextCounter: nextCount })
+      });
+    } catch (e) {}
+    if (isFirebaseConfigured()) {
+      try {
+        const currSettings = (await getSettings()) || {};
+        currSettings.counters = currSettings.counters || {};
+        currSettings.counters[k] = currSettings.counters[k] || {};
+        currSettings.counters[k][y] = nextCount;
+        await saveSettings(currSettings);
+      } catch (e) {}
+    }
   })();
 }
 
 async function syncSaveBiz(k, bData) {
   try {
-    await saveBusinessDetails(k, bData);
-  } catch(e){}
+    await fetch('/api/save-biz', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: k, biz: bData })
+    });
+  } catch (e) {}
+  if (isFirebaseConfigured()) {
+    try {
+      await saveBusinessDetails(k, bData);
+    } catch (e) {}
+  }
 }
 
 function saveCtr() {
@@ -890,15 +1020,18 @@ const num=(k,y)=>(!k||!B[k])?'':y+B[k].code+cnt(k,y);
 function putIssued(){}
 const issuedN=(k,y)=>{
  if(!k||!B[k])return 0;
- const re=new RegExp('^'+y+B[k].code+'(\\d+)$','i');
+ const yStr=String(y);
+ const re=new RegExp('^'+yStr+B[k].code+'(\\d+)$','i');
  const set=new Set();
  for(const no in (allBills||{})){
   const b=allBills[no];if(!b)continue;
   const bKey=b.key||(String(no).includes('KSC')?'ksc':String(no).includes('SG')?'sg':'lz');
-  if(bKey===k&&re.test(no))set.add(no.toUpperCase());
+  if(bKey!==k)continue;
+  const bYr=String(b.year||(b.f&&b.f.date?b.f.date.slice(0,4):''));
+  if(bYr===yStr||re.test(no))set.add(String(no).toUpperCase());
  }
- (issued[k] && issued[k][y] || []).forEach(no => {
-  if(re.test(no)) set.add(no.toUpperCase());
+ (issued[k] && issued[k][yStr] || []).forEach(no => {
+  set.add(String(no).toUpperCase());
  });
  return set.size;
 };
@@ -993,19 +1126,20 @@ function countBill(){
  const numPart=mm?+mm[1]:0;
  if(numPart>0){
   ctr[key]=ctr[key]||{};
-  ctr[key][y]=numPart+1;
-  saveCtr();
+  if(numPart+1>(ctr[key][y]||0))ctr[key][y]=numPart+1;
  }
  issued[key]=issued[key]||{};
- const already=Object.values(issued[key]||{}).some(a=>a.includes(no));
+ const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
  const record={key:key,no:no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f:snap()};
  syncSaveBill(record);
- if(numPart>0)syncCountBill(key,no,y,numPart+1);
+ if(numPart>0)syncCountBill(key,no,y,ctr[key][y]);
  editId=no;
  editNo=no;
  manualNo=no;
- if(already)return'Bill '+no+' already counted – total unchanged';
+ liveTotal();
+ if($('delBillBtn'))$('delBillBtn').style.display='inline-flex';
+ if(already)return'Bill '+no+' saved – total bills '+y+': '+issuedN(key,y);
  return'Counted '+no+' – total bills '+y+': '+issuedN(key,y);
 }
 function flashNo(){const n=$('no');n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}
@@ -1153,15 +1287,22 @@ $('no').addEventListener('keydown',e=>{
  }
 });
 
-$('print').onclick=()=>{const n=countBill();window.print();if(n)msg(n)};
+$('print').onclick=()=>{const n=countBill();if(n)msg(n);window.print()};
 const WEEK=7*864e5;
 async function putDr(d){
  memDrafts=d;
  try{
-  const retention=getConfiguredRetentionYears();
   for(const k of ['lz','ksc','sg']){
    for(const item of (d[k]||[])){
-    saveDraft(k, item, retention).catch(()=>{});
+    fetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{});
+   }
+  }
+  if(isFirebaseConfigured()){
+   const retention=getConfiguredRetentionYears();
+   for(const k of ['lz','ksc','sg']){
+    for(const item of (d[k]||[])){
+     saveDraft(k, item, retention).catch(()=>{});
+    }
    }
   }
  }catch(e){}
@@ -1193,16 +1334,19 @@ $('drafts').addEventListener('click',async e=>{
   const drItem=(d[key]||[]).find(z=>z.id===x);
   d[key]=(d[key]||[]).filter(z=>z.id!==x);
   try{
-   await deleteDraft(key, x);
+   await fetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,id:x,no:drItem?drItem.no:''})}).catch(()=>{});
+   if(isFirebaseConfigured())await deleteDraft(key, x);
    if(drItem&&drItem.no){
-    await deleteDraft(key, drItem.no);
+    if(isFirebaseConfigured())await deleteDraft(key, drItem.no);
     if(allBills&&allBills[drItem.no]){
      delete allBills[drItem.no];
-     await deleteBill(drItem.no);
+     await fetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
+     if(isFirebaseConfigured())await deleteBill(drItem.no);
     }
    }
   }catch(err){}
   if(editId===x){editId=null;editNo=null;draw()}
+  liveTotal();
   if(row&&!RM){row.classList.add('gone');setTimeout(renderDrafts,260)}else renderDrafts();
   msg('✓ Draft deleted');
  }
@@ -1210,23 +1354,25 @@ $('drafts').addEventListener('click',async e=>{
 $('next').onclick = async () => {
  if(!items.some(x=>x.d||x.a)){msg('Add at least one item first');return}
  const d=getDr();d[key]=d[key]||[];const f=snap(),no=curNo(),y=yr();
+ issued[key]=issued[key]||{};
+ const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
+ if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
  if(editId){
   const r=d[key].find(z=>z.id===editId||z.no===editId);
   if(r){r.f=f;r.at=Date.now();r.no=no}
-  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:false,f});
-  msg('Bill '+no+' updated');
+  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
+  msg('Bill '+no+' updated · total bills '+y+': '+issuedN(key,y));
  }else{
   d[key].push({id:String(Date.now()),no:no,at:Date.now(),f:f});
   const mm=no.match(new RegExp('^'+y+B[key].code+'(\\d+)$','i'));
   const numPart=mm?+mm[1]:0;
   if(numPart>0){
    ctr[key]=ctr[key]||{};
-   ctr[key][y]=numPart+1;
-   saveCtr();
+   if(numPart+1>(ctr[key][y]||0))ctr[key][y]=numPart+1;
   }
-  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:false,f});
-  if(numPart>0)syncCountBill(key,no,y,numPart+1);
-  msg('Saved as draft '+no+' – kept for 7 days');
+  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
+  if(numPart>0)syncCountBill(key,no,y,ctr[key][y]);
+  msg('Saved bill '+no+' · total bills '+y+': '+issuedN(key,y));
  }
  await putDr(d);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
 };
@@ -1340,7 +1486,6 @@ async function tryUnlock(){
    lastAct=Date.now();
    (async()=>{
     try {
-     await ensureAuthenticatedSession();
      await initSync();
      renderDrafts();
     } catch(e){}
@@ -1439,6 +1584,8 @@ function liveTotal(){
   (function s(t){const p=RM?1:Math.min(1,(t-t0)/450);el.textContent='₹ '+(p>=1?fmt(to):fmt(Math.round(from+(to-from)*(1-Math.pow(1-p,3)))));if(p<1)requestAnimationFrame(s)})(t0)}
  else if(!el.textContent||el.textContent==='0')el.textContent='₹ '+fmt(to);
  const no=curNo(),c=$('chip');if(c.textContent!==no){c.textContent=no;c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}
+ const yCur=yr(),bc=$('billCountChip');
+ if(bc){const bTxt=yCur+' Bills: '+issuedN(key,yCur);if(bc.textContent!==bTxt)bc.textContent=bTxt}
  const lg=B[key].logo;if($('fl').getAttribute('src')!==lg)$('fl').src=lg;
  const ok=[f.to.trim(),f.items.some(x=>x.d&&Number(x.a)>0),f.by.trim(),f.date,f.cid.trim()].filter(Boolean).length;
  $('pgb').style.width=(ok*20)+'%';
@@ -1581,7 +1728,7 @@ async function safeDeleteBill(no){
    }
   }
   putIssued();
-  await deleteBill(no);
+  if(isFirebaseConfigured())await deleteBill(no).catch(()=>{});
 
   let drChanged=false;
   for(const k of ['lz','ksc','sg']){
@@ -1590,7 +1737,8 @@ async function safeDeleteBill(no){
     memDrafts[k]=memDrafts[k].filter(d=>d.no!==no&&d.id!==no);
     if(memDrafts[k].length!==prevLen){
      drChanged=true;
-     await deleteDraft(k, no);
+     await fetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,id:no,no})}).catch(()=>{});
+     if(isFirebaseConfigured())await deleteDraft(k, no).catch(()=>{});
     }
    }
   }
@@ -1599,16 +1747,14 @@ async function safeDeleteBill(no){
    renderDrafts();
   }
 
-  if(isOnline){
-   try{
-    await fetch('/api/delete-bill',{
-     method:'POST',
-     headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({no})
-    });
-   }catch(e){
-    console.warn('Server delete error:',e);
-   }
+  try{
+   await fetch('/api/delete-bill',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({no})
+   });
+  }catch(e){
+   console.warn('Server delete error:',e);
   }
 
   if(editId===no||manualNo===no||$('no').value===no){
@@ -1618,7 +1764,7 @@ async function safeDeleteBill(no){
    resetForm();
   }
 
-  draw();
+  if(key&&B[key])draw();else home();
   renderDrafts();
   if($('cal')&&!$('cal').hidden){
    renderCal(0);
@@ -1802,10 +1948,8 @@ async function handleConfirmAction(){
     manualNo = null;
     editId = null;
     editNo = null;
-    await resetCloudCounters();
-    if (isOnline) {
-     try { await fetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
-    }
+    if (isFirebaseConfigured()) await resetCloudCounters().catch(()=>{});
+    try { await fetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
     if (key && B[key]) {
      resetForm();
      $('no').value = num(key, yNow);
@@ -1830,10 +1974,8 @@ async function handleConfirmAction(){
      localStorage.clear();
      sessionStorage.clear();
     } catch(e){}
-    await resetAllCloudData();
-    if (isOnline) {
-     try { await fetch('/api/reset-all', { method: 'POST' }); } catch(e){}
-    }
+    if (isFirebaseConfigured()) await resetAllCloudData().catch(()=>{});
+    try { await fetch('/api/reset-all', { method: 'POST' }); } catch(e){}
     manualNo = null;
     editId = null;
     editNo = null;
@@ -1853,9 +1995,11 @@ async function handleConfirmAction(){
     setConfiguredRetentionYears(val);
     updateRetentionDesc();
     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
-    saveSettings({ retentionYears: val }).catch(err => {
-     console.warn('saveSettings notice:', err.message);
-    });
+    if (isFirebaseConfigured()) {
+     saveSettings({ retentionYears: val }).catch(err => {
+      console.warn('saveSettings notice:', err.message);
+     });
+    }
    } else if (pendingSettingsAction === 'sweep') {
     closeConfirmModal();
     const btn = $('btnSweepExpired');
@@ -1864,7 +2008,7 @@ async function handleConfirmAction(){
      btn.textContent = 'Sweeping…';
     }
     try {
-     const purgedCloud = await sweepExpiredRecords();
+     const purgedCloud = isFirebaseConfigured() ? await sweepExpiredRecords() : 0;
      let purgedRAM = 0;
      for (const no in allBills) {
       if (isRecordExpired(allBills[no])) {
@@ -1899,5 +2043,4 @@ async function handleConfirmAction(){
 
 window.addEventListener('hashchange',route);
 route();
-initSync();
 </script></body></html>

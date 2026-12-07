@@ -45,4 +45,16 @@ export function saveFirebaseConfig(cfg) {
 }
 
 export const firebaseConfig = getFirebaseConfig();
+
+export function isFirebaseConfigured() {
+  const cfg = getFirebaseConfig();
+  return Boolean(
+    cfg &&
+    cfg.apiKey &&
+    !String(cfg.apiKey).includes('YOUR_API_KEY') &&
+    cfg.projectId &&
+    (!cfg.appId || !String(cfg.appId).includes('abcdef1234567890abcdef'))
+  );
+}
+
 export default firebaseConfig;

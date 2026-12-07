@@ -200,6 +200,7 @@ const server = http.createServer(async (req, res) => {
         year: year,
         updatedAt: Date.now(),
         isDraft: !!isDraft,
+        isCounted: payload.isCounted !== undefined ? !!payload.isCounted : !isDraft,
         f: f
       };
 
