@@ -30,40 +30,76 @@ function getEmptyData() {
   };
 }
 
+function computeExpiresAt(startDate, retentionYears) {
+  if (retentionYears === 'never' || retentionYears === 0 || retentionYears === '0') return null;
+  const numYears = Number(retentionYears) || 1;
+  let y, m, d;
+  if (typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(startDate)) {
+    const parts = startDate.slice(0, 10).split('-').map(Number);
+    [y, m, d] = parts;
+  } else {
+    const parsed = startDate ? new Date(startDate) : new Date();
+    const dt = isNaN(parsed.getTime()) ? new Date() : parsed;
+    y = dt.getUTCFullYear();
+    m = dt.getUTCMonth() + 1;
+    d = dt.getUTCDate();
+  }
+  const expDate = new Date(Date.UTC(y + numYears, m - 1, d));
+  expDate.setUTCDate(expDate.getUTCDate() + 1);
+  expDate.setUTCHours(23, 59, 59, 999);
+  return expDate.toISOString();
+}
+
+function isDocExpired(doc, defaultRetention) {
+  if (!doc) return false;
+  if (doc.expiresAt) {
+    const expTime = new Date(doc.expiresAt).getTime();
+    if (!isNaN(expTime)) return Date.now() >= expTime;
+  }
+  if (defaultRetention === 'never') return false;
+  if (doc.f && doc.f.date) {
+    const fallbackExp = computeExpiresAt(doc.f.date, doc.retentionYears || defaultRetention || 1);
+    if (fallbackExp) return Date.now() >= new Date(fallbackExp).getTime();
+  }
+  return false;
+}
+
 function cleanupData(data, skipCounterRecompute = false) {
   if (!data || typeof data !== 'object') data = getEmptyData();
   const now = Date.now();
   const currentYear = new Date().getFullYear();
-  const startOfCurrentYear = new Date(currentYear, 0, 1).getTime();
   const WEEK = 7 * 864e5;
+  const retention = (data.settings && data.settings.retentionYears) || 1;
 
-  // 1. Delete drafts older than 7 days
+  // 1. Delete drafts older than 7 days or past expiration
   data.drafts = data.drafts || {};
   for (const k of ['lz', 'ksc', 'sg']) {
     if (Array.isArray(data.drafts[k])) {
-      data.drafts[k] = data.drafts[k].filter(d => (now - d.at) < WEEK);
+      data.drafts[k] = data.drafts[k].filter(d => d && (now - d.at) < WEEK && !isDocExpired(d, retention));
     } else {
       data.drafts[k] = [];
     }
   }
 
-  // 2. Delete bills from prior year when year completes
+  // 2. Delete bills only when expired according to retention settings (expiresAt)
   data.bills = data.bills || {};
   for (const no in data.bills) {
     const b = data.bills[no];
-    if (!b) continue;
-    const bYear = Number(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : 0));
-    if (bYear && bYear < currentYear) {
+    if (!b) { delete data.bills[no]; continue; }
+    if (isDocExpired(b, retention)) {
       delete data.bills[no];
     }
   }
 
-  // 3. Delete prior year counters
+  // 3. Clean prior year counters only if no non-expired bills exist for that year
   data.counters = data.counters || {};
   for (const k in data.counters) {
     for (const y in data.counters[k]) {
       if (Number(y) < currentYear) {
-        delete data.counters[k][y];
+        const hasBillsInYear = Object.values(data.bills).some(b => b && b.key === k && String(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : '')) === String(y));
+        if (!hasBillsInYear) {
+          delete data.counters[k][y];
+        }
       }
     }
   }
@@ -142,6 +178,7 @@ function saveData(data, skipCounterRecompute = false) {
 function parseJsonBody(req) {
   return new Promise((resolve) => {
     let body = '';
+    req.on('error', () => resolve({}));
     req.on('data', chunk => body += chunk);
     req.on('end', () => {
       try {
@@ -177,7 +214,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   const urlParts = req.url.split('?');
-  const reqPath = decodeURI(urlParts[0]);
+  let reqPath = urlParts[0];
+  try {
+    reqPath = decodeURI(urlParts[0]);
+  } catch (e) {}
 
   // ================= API ENDPOINTS =================
   if (reqPath.startsWith('/api/')) {
@@ -203,6 +243,9 @@ const server = http.createServer(async (req, res) => {
       const data = loadData();
       data.bills = data.bills || {};
       const year = payload.year || (f && f.date ? f.date.slice(0, 4) : '') || (no ? (no.match(/^(\d{4})/) || [])[1] : '') || String(new Date().getFullYear());
+      const retention = (data.settings && data.settings.retentionYears) || 1;
+      const billDate = (f && f.date) ? f.date : new Date().toISOString();
+      const expiresAt = payload.expiresAt !== undefined ? payload.expiresAt : computeExpiresAt(billDate, retention);
       data.bills[no] = {
         id: no,
         no: no,
@@ -211,6 +254,8 @@ const server = http.createServer(async (req, res) => {
         updatedAt: Date.now(),
         isDraft: !!isDraft,
         isCounted: payload.isCounted !== undefined ? !!payload.isCounted : !isDraft,
+        retentionYears: retention,
+        expiresAt: expiresAt,
         f: f
       };
 
@@ -334,8 +379,35 @@ const server = http.createServer(async (req, res) => {
       const payload = await parseJsonBody(req);
       const data = loadData();
       data.settings = Object.assign({}, data.settings || {}, payload || {});
+      if (payload && payload.retentionYears !== undefined) {
+        for (const no in (data.bills || {})) {
+          const b = data.bills[no];
+          if (!b) continue;
+          const bDate = (b.f && b.f.date) ? b.f.date : new Date(b.updatedAt || Date.now()).toISOString();
+          b.retentionYears = payload.retentionYears;
+          b.expiresAt = computeExpiresAt(bDate, payload.retentionYears);
+        }
+      }
       saveData(data, true);
       sendJson(res, 200, { ok: true, settings: data.settings });
+      return;
+    }
+
+    if (reqPath === '/api/sweep-expired' && req.method === 'POST') {
+      let rawData = getEmptyData();
+      try {
+        if (fs.existsSync(DB_FILE)) {
+          const raw = fs.readFileSync(DB_FILE, 'utf8');
+          if (raw && raw.trim()) rawData = JSON.parse(raw);
+        }
+      } catch (e) {}
+      const beforeBills = Object.keys(rawData.bills || {}).length;
+      const beforeDrafts = ['lz', 'ksc', 'sg'].reduce((s, k) => s + ((rawData.drafts && rawData.drafts[k] && rawData.drafts[k].length) || 0), 0);
+      saveData(rawData, true);
+      const after = loadData();
+      const afterBills = Object.keys(after.bills || {}).length;
+      const afterDrafts = ['lz', 'ksc', 'sg'].reduce((s, k) => s + ((after.drafts && after.drafts[k] && after.drafts[k].length) || 0), 0);
+      sendJson(res, 200, { ok: true, purged: Math.max(0, (beforeBills - afterBills) + (beforeDrafts - afterDrafts)) });
       return;
     }
 

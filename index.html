@@ -421,7 +421,9 @@ body.locked .home,body.locked .wrap{filter:none}
 @media print{#cal{display:none!important}}
 
 /* ===== bill (always white paper) ===== */
-#bill{background:#fff;color:#000;width:794px;box-sizing:border-box;margin:0 auto;padding:36px 48px;font:13.5px/1.4 Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
+@keyframes fade{from{opacity:0}}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}}
+#bill{background:#fff;color:#000;width:794px;box-sizing:border-box;margin:0 auto;padding:36px 48px;font:13.5px/1.4 Arial,Helvetica,sans-serif;display:block}
 .hd{display:flex;justify-content:space-between;align-items:flex-start}
 .brand{display:flex;align-items:center;gap:8px}.brand img{max-width:70px;max-height:84px;width:auto;height:auto}
 .brand b{font-size:26px;display:block;line-height:1.1}.brand span{display:block;font-size:15px;color:#333}
@@ -447,7 +449,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
  @page{size:A4 portrait;margin:8mm 10mm}
  html,body{background:#fff!important;margin:0!important;padding:0!important}
  .wrap{display:block!important;padding:0!important;margin:0!important}
- .panel,.home,#clk,#lock{display:none!important}
+ .panel,.home,#clk,#lock,#settingsModal,#confirmPinModal{display:none!important}
  .scroll{overflow:visible!important;padding:0!important;margin:0!important}
  #bill{box-shadow:none!important;width:100%!important;max-width:100%!important;min-height:auto!important;padding:0!important;margin:0!important;display:block!important}
  .prep{margin-top:16px!important}
@@ -730,20 +732,32 @@ async function decryptAllInMemory() {
 
 function runLocalCleanup() {
   const cy = nowYear();
+  const ret = getConfiguredRetentionYears();
   for (const no in allBills) {
-    const b = allBills[no]; if (!b) continue;
+    const b = allBills[no];
+    if (!b) { delete allBills[no]; continue; }
     if (isRecordExpired(b)) { delete allBills[no]; continue; }
-    const by = Number(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : 0));
-    if (by && by < cy) delete allBills[no];
+    if (!b.expiresAt && ret !== 'never' && b.f && b.f.date) {
+      const exp = calculateExpirationDate(b.f.date, b.retentionYears || ret);
+      if (exp && Date.now() >= new Date(exp).getTime()) {
+        delete allBills[no];
+      }
+    }
   }
   for (const k in ctr) {
     for (const y in ctr[k]) {
-      if (Number(y) < cy) delete ctr[k][y];
+      if (Number(y) < cy) {
+        const hasBills = Object.values(allBills).some(b => b && b.key === k && String(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : '')) === String(y));
+        if (!hasBills) delete ctr[k][y];
+      }
     }
   }
   for (const k in issued) {
     for (const y in issued[k]) {
-      if (Number(y) < cy) delete issued[k][y];
+      if (Number(y) < cy) {
+        const hasBills = Object.values(allBills).some(b => b && b.key === k && String(b.year || (b.f && b.f.date ? b.f.date.slice(0, 4) : '')) === String(y));
+        if (!hasBills) delete issued[k][y];
+      }
     }
   }
   getDr();
@@ -856,9 +870,9 @@ async function initSync() {
     console.warn('Server sync notice:', e.message);
   }
 
-  // 2. Load from encrypted browser vault if server & cloud have no records yet
+  // 2. Load from encrypted browser vault as offline/fallback cache when server is unavailable or empty
   const serverEmpty = serverOk && Object.keys(allBills).length === 0 && !Object.keys(ctr.lz || {}).length && !Object.keys(ctr.ksc || {}).length && !Object.keys(ctr.sg || {}).length;
-  if ((!serverOk && !isFirebaseConfigured()) || serverEmpty) {
+  if (!serverOk || serverEmpty) {
     const vault = await loadEncryptedVault();
     if (vault && typeof vault === 'object') {
       if (vault.ctr) {
@@ -976,6 +990,12 @@ async function initSync() {
 }
 
 async function syncSaveBill(bData) {
+  const retention = getConfiguredRetentionYears();
+  const billDate = (bData.f && bData.f.date) ? bData.f.date : new Date().toISOString();
+  if (bData.expiresAt === undefined) {
+    bData.retentionYears = retention;
+    bData.expiresAt = calculateExpirationDate(billDate, retention);
+  }
   allBills[bData.no] = bData;
   window.allBills = allBills;
   liveTotal();
@@ -991,6 +1011,7 @@ async function syncSaveBill(bData) {
         key: bData.key,
         no: bData.no,
         year: bData.year,
+        expiresAt: bData.expiresAt,
         isDraft: !bData.isCounted,
         isCounted: !!bData.isCounted,
         f: bData.f
@@ -1069,9 +1090,12 @@ function loadBiz(k) {
   return Object.assign({}, BASE, B[k].def);
 }
 
+let bizSaveTimer=null;
 function saveBiz(k) {
   if (B[k]) Object.assign(B[k].def, biz);
-  syncSaveBiz(k, biz);
+  const snapshot = Object.assign({}, biz);
+  clearTimeout(bizSaveTimer);
+  bizSaveTimer = setTimeout(() => syncSaveBiz(k, snapshot), 300);
 }
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -1166,7 +1190,7 @@ function draw(){liveTotal();
  const b=biz,k=key,no=curNo(),by=$('by').value;
  if(document.activeElement!==$('no'))$('no').value=no;if(no!==lastNo){lastNo=no;const n=$('no');n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}
   if($('delBillBtn')){
-   const hasBill=!!((allBills&&allBills[no])||(editId&&allBills[editId]));
+   const hasBill=!!((allBills&&allBills[no])||(editNo&&allBills[editNo]));
    $('delBillBtn').style.display=hasBill?'inline-flex':'none';
   }$('bn').textContent=B[k].name+(B[k].sub?' – '+B[k].sub:'');document.title='Bill '+no;
  let t=0;
@@ -1205,7 +1229,7 @@ function onDateChange(){
 }
 ['input','change'].forEach(ev=>$('date').addEventListener(ev,onDateChange));
 ['cid','to','cm','by','gstOn','gstRate','disOn','disVal','disType','accOn'].forEach(i=>['input','change'].forEach(ev=>$(i).addEventListener(ev,()=>{syncOpt();draw()})));
-document.querySelectorAll('[data-b]').forEach(e=>e.addEventListener('input',()=>{biz[e.dataset.b]=e.value;saveBiz(key);syncSaveBiz(key,biz);draw()}));
+document.querySelectorAll('[data-b]').forEach(e=>e.addEventListener('input',()=>{biz[e.dataset.b]=e.value;saveBiz(key);draw()}));
 function countBill(){
  if(!items.some(x=>x.d||x.a))return'';
  const no=curNo(),y=yr();
@@ -1276,10 +1300,8 @@ function findSavedBillByCandidates(candidates){
 async function applyBillLookup(rawVal,fromBlur=false){
  if(!rawVal){
   manualNo=null;
-  editId=null;
-  editNo=null;
-  resetForm();
-  draw();
+  if(editId!==null){editId=null;editNo=null;resetForm()}
+  syncOpt();draw();renderDrafts();
   return;
  }
  const trimmed=rawVal.trim();
@@ -1337,7 +1359,7 @@ async function applyBillLookup(rawVal,fromBlur=false){
   editNo=match.no;
   manualNo=match.no;
   if($('no')&&(fromBlur||document.activeElement!==$('no')))$('no').value=match.no;
-  syncOpt();draw();
+  syncOpt();draw();renderDrafts();
   msg('Loaded bill '+match.no+' – saved details shown');
  }else{
   const newNo=res.isFull?res.no:trimmed.toUpperCase();
@@ -1360,7 +1382,7 @@ async function applyBillLookup(rawVal,fromBlur=false){
   editNo=null;
   manualNo=newNo;
   if($('no')&&(fromBlur||document.activeElement!==$('no')))$('no').value=newNo;
-  syncOpt();draw();
+  syncOpt();draw();renderDrafts();
   if(fromBlur)msg('New bill '+newNo+' – ready');
  }
 }
@@ -1376,8 +1398,8 @@ function onTypedNo(val){
  }
  const res=resolveCanonicalBillNo(trimmed,key);
  const exactMatch=findSavedBillByCandidates([trimmed.toUpperCase(),res.no]);
- if(exactMatch||res.isFull){
-  lookupTimer=setTimeout(()=>applyBillLookup(trimmed,false),350);
+ if(exactMatch){
+  lookupTimer=setTimeout(()=>applyBillLookup(trimmed,false),550);
  }
 }
 
@@ -1386,7 +1408,7 @@ $('no').addEventListener('blur',()=>{
  clearTimeout(lookupTimer);
  const trimmed=$('no').value.trim();
  if(!trimmed){
-  manualNo=null;editId=null;editNo=null;resetForm();draw();
+  manualNo=null;if(editId!==null){editId=null;editNo=null;resetForm()}draw();renderDrafts();
  }else{
   applyBillLookup(trimmed,true);
  }
@@ -1455,6 +1477,9 @@ $('drafts').addEventListener('click',async e=>{
     if(isFirebaseConfigured())await deleteDraft(key, drItem.no);
     if(allBills&&allBills[drItem.no]){
      delete allBills[drItem.no];
+     rebuildIssuedFromBills();
+     const dYr=yr();
+     if(ctr[key])ctr[key][dYr]=maxBilledInYear(key,dYr)+1;
      await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
      if(isFirebaseConfigured())await deleteBill(drItem.no);
     }
@@ -1473,9 +1498,10 @@ $('next').onclick = async () => {
  issued[key]=issued[key]||{};
  const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
- if(editId&&String(editId).toUpperCase()===String(no).toUpperCase()){
-  const r=d[key].find(z=>z.id===editId||z.no===editId);
-  if(r){r.f=f;r.at=Date.now();r.no=no}
+ const existingDraft=editId?(d[key]||[]).find(z=>z.id===editId||(editNo&&String(z.no).toUpperCase()===String(editNo).toUpperCase())||String(z.no).toUpperCase()===String(no).toUpperCase()):null;
+ if(existingDraft||(editId&&String(editId).toUpperCase()===String(no).toUpperCase())){
+  if(existingDraft){existingDraft.f=f;existingDraft.at=Date.now();existingDraft.no=no}
+  else{d[key].push({id:String(Date.now()),no:no,at:Date.now(),f:f})}
   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
   msg('Bill '+no+' updated · total bills '+y+': '+issuedN(key,y));
  }else{
@@ -1493,17 +1519,27 @@ $('next').onclick = async () => {
 };
 $('pdf').onclick=async()=>{
  const btn=$('pdf');btn.disabled=true;btn.classList.add('busy');msg('Preparing PDF…');
+ const oldX=window.scrollX,oldY=window.scrollY;
+ window.scrollTo(0,0);
  try{
   const cv=await html2canvas($('bill'),{
    scale:2,
    backgroundColor:'#ffffff',
+   scrollX:0,
+   scrollY:0,
    useCORS:true,
    logging:false,
    width:794,
    windowWidth:1024,
    onclone:(doc)=>{
+    const wr=doc.querySelector('.wrap');
+    if(wr){wr.style.display='block';wr.style.padding='0';}
+    const sc=doc.querySelector('.scroll');
+    if(sc){sc.scrollLeft=0;sc.style.overflow='visible';sc.style.padding='0';}
     const b=doc.getElementById('bill');
     if(b){
+     b.style.display='block';
+     b.style.margin='0';
      b.style.opacity='1';
      b.style.transform='none';
      b.style.animation='none';
@@ -1514,6 +1550,7 @@ $('pdf').onclick=async()=>{
     }
    }
   });
+  if(!cv||!cv.width||!cv.height)throw new Error('Empty canvas');
   const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
   const W=210,H=297,ph=cv.width*H/W;
   if(cv.height<=ph+50){
@@ -1535,7 +1572,7 @@ $('pdf').onclick=async()=>{
   if(dl){await dl.save({filename:name,data:blob});const n=countBill();msg('PDF saved: '+name+(n?' · '+n:''));burst(btn)}
   else{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);const n=countBill();msg('PDF downloaded: '+name+(n?' · '+n:''));burst(btn)}
  }catch(e){msg(e&&e.code==='declined'?'Save cancelled':'Could not make the PDF. Use Print and choose Save as PDF.')}
- btn.disabled=false;btn.classList.remove('busy');
+ finally{window.scrollTo(oldX,oldY);btn.disabled=false;btn.classList.remove('busy');}
 };
 const AUTH_DIGEST='0d7c402d9342095d';
 const AUTH_SALT='BillPay2026SecureSalt';
@@ -1623,9 +1660,10 @@ $('pinCode').addEventListener('input',()=>{enablePw();const i=$('pinCode');i.val
 $('pinCode').addEventListener('keydown',e=>{enablePw();if(e.key==='Enter')tryUnlock()});
 $('lock').addEventListener('click',e=>{if(!e.target.closest('button')){enablePw();$('pinCode').focus()}});
 document.addEventListener('keydown',e=>{if(!$('lock').hidden&&!e.ctrlKey&&!e.metaKey&&e.key.length===1){enablePw();if(document.activeElement!==$('pinCode'))$('pinCode').focus()}});
+$('pinCode').addEventListener('focus',enablePw);
 wipePw();
-setTimeout(wipePw,50);
-setTimeout(wipePw,300);
+setTimeout(()=>{if(!$('lock').hidden&&!everUnlocked&&document.activeElement!==$('pinCode')&&!getPin())wipePw()},50);
+setTimeout(()=>{if(!$('lock').hidden&&!everUnlocked&&document.activeElement!==$('pinCode')&&!getPin())wipePw()},300);
 window.addEventListener('pageshow',wipePw);
 const RMq=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function cardHTML(){return'<span class="fcard"><span class="fval">0</span></span>'}
@@ -1864,18 +1902,38 @@ async function safeDeleteBill(no){
    renderDrafts();
   }
 
+  const delKey=(no.includes('KSC')?'ksc':no.includes('SG')?'sg':'lz');
+  const delYr=(no.match(/^(\d{4})/)||[])[1]||String(nowYear());
   try{
-   await apiFetch('/api/delete-bill',{
+   const res=await apiFetch('/api/delete-bill',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({no})
    });
+   if(res&&res.ok){
+    const j=await res.json().catch(()=>null);
+    if(j&&j.counters){
+     for(const ck in j.counters){
+      ctr[ck]=ctr[ck]||{};
+      Object.assign(ctr[ck],j.counters[ck]);
+     }
+    }
+   }
   }catch(e){
    console.warn('Server delete error:',e);
   }
+  if(!ctr[delKey])ctr[delKey]={};
+  ctr[delKey][delYr]=maxBilledInYear(delKey,delYr)+1;
+  if(isFirebaseConfigured()){
+   try{
+    const currSettings=(await getSettings())||{};
+    currSettings.counters=ctr;
+    await saveSettings(currSettings);
+   }catch(e){}
+  }
   await saveEncryptedVault();
 
-  if(editId===no||manualNo===no||$('no').value===no){
+  if(editNo===no||editId===no||manualNo===no||$('no').value===no){
    manualNo=null;
    editId=null;
    editNo=null;
@@ -1976,7 +2034,7 @@ function renderCpmDots(val){
  });
 }
 
-$('delBillBtn').onclick=()=>safeDeleteBill(editId||curNo());
+$('delBillBtn').onclick=()=>safeDeleteBill(editNo||curNo());
 $('openSettingsBtn').addEventListener('click', openSettings);
 $('settingsCloseBtn').addEventListener('click', closeSettings);
 $('settingsModal').addEventListener('pointerdown', e => { if (e.target === $('settingsModal')) closeSettings(); });
@@ -2038,8 +2096,11 @@ async function handleConfirmAction(){
  const originalTxt = $('cpmConfirmBtn').textContent;
  $('cpmConfirmBtn').textContent = 'Verifying…';
 
- // Verify password using zero-knowledge encrypted canary
- const valid = await verifyAndUnlock(pin);
+ // Verify password using zero-knowledge hash without wiping active encryption key on typo
+ const valid = checkAuthPin(pin);
+ if (valid && !getActiveEncryptionKey()) {
+  await verifyAndUnlock(pin);
+ }
  if (!valid) {
   $('cpmConfirmBtn').textContent = originalTxt;
   $('cpmErr').hidden = false;
@@ -2090,8 +2151,10 @@ async function handleConfirmAction(){
     issued = { lz: {}, ksc: {}, sg: {} };
     putIssued();
     try {
-     localStorage.clear();
-     sessionStorage.clear();
+     [VAULT_KEY, 'bill_all_records_v1', 'bill_drafts_v1', 'bill_counters_v2', 'bill_issued_v1', 'lenzora_bill_counters', 'biz_lz', 'biz_ksc', 'biz_sg', 'biz_enc_lz', 'biz_enc_ksc', 'biz_enc_sg', 'bill_reset_v3'].forEach(k => {
+      localStorage.removeItem(k);
+      sessionStorage.removeItem(k);
+     });
     } catch(e){}
     if (isFirebaseConfigured()) await resetAllCloudData().catch(()=>{});
     try { await apiFetch('/api/reset-all', { method: 'POST' }); } catch(e){}
@@ -2113,6 +2176,13 @@ async function handleConfirmAction(){
     closeConfirmModal();
     setConfiguredRetentionYears(val);
     updateRetentionDesc();
+    for (const no in allBills) {
+     const b = allBills[no];
+     if (!b) continue;
+     const bDate = (b.f && b.f.date) ? b.f.date : new Date(b.at || Date.now()).toISOString();
+     b.retentionYears = val;
+     b.expiresAt = calculateExpirationDate(bDate, val);
+    }
     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
     await saveEncryptedVault();
     try { await apiFetch('/api/save-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionYears: val }) }); } catch(e){}
@@ -2130,6 +2200,14 @@ async function handleConfirmAction(){
     }
     try {
      const purgedCloud = isFirebaseConfigured() ? await sweepExpiredRecords() : 0;
+     let purgedServer = 0;
+     try {
+      const swRes = await apiFetch('/api/sweep-expired', { method: 'POST' });
+      if (swRes && swRes.ok) {
+       const swJson = await swRes.json().catch(() => null);
+       if (swJson && swJson.purged) purgedServer = swJson.purged;
+      }
+     } catch (e) {}
      let purgedRAM = 0;
      for (const no in allBills) {
       if (isRecordExpired(allBills[no])) {
@@ -2148,7 +2226,7 @@ async function handleConfirmAction(){
      if(key&&B[key])draw();else home();
      renderDrafts();
      if ($('cal') && !$('cal').hidden) renderCal(0);
-     msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedRAM} session records purged`);
+     msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedServer} server, ${purgedRAM} session records purged`);
     } catch(err) {
      msg('Sweep notice: ' + (err.message || 'Complete'));
     } finally {

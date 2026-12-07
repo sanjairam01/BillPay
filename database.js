@@ -342,8 +342,13 @@ export async function getSettings() {
  * Reset numbering sequence back to 1 across all businesses in Firestore
  */
 export async function resetCloudCounters() {
+  const currentYear = String(new Date().getFullYear());
   const currentSettings = (await getSettings()) || {};
-  currentSettings.counters = { lz: {}, ksc: {}, sg: {} };
+  currentSettings.counters = {
+    lz: { [currentYear]: 1 },
+    ksc: { [currentYear]: 1 },
+    sg: { [currentYear]: 1 }
+  };
   await saveSettings(currentSettings);
   return { ok: true };
 }

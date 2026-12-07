@@ -47,9 +47,16 @@ export function calculateExpirationDate(startDate, retentionYears = 1) {
       [y, m, d] = parts;
     } else {
       const parsed = new Date(startDate);
-      y = parsed.getUTCFullYear();
-      m = parsed.getUTCMonth() + 1;
-      d = parsed.getUTCDate();
+      if (!isNaN(parsed.getTime())) {
+        y = parsed.getUTCFullYear();
+        m = parsed.getUTCMonth() + 1;
+        d = parsed.getUTCDate();
+      } else {
+        const now = new Date();
+        y = now.getUTCFullYear();
+        m = now.getUTCMonth() + 1;
+        d = now.getUTCDate();
+      }
     }
   } else if (startDate instanceof Date) {
     y = startDate.getUTCFullYear();
