@@ -25,7 +25,8 @@ function getEmptyData() {
     counters: { lz: {}, ksc: {}, sg: {} },
     bills: {},
     drafts: { lz: [], ksc: [], sg: [] },
-    biz: {}
+    biz: {},
+    settings: {}
   };
 }
 
@@ -188,7 +189,6 @@ const server = http.createServer(async (req, res) => {
 
     if (reqPath === '/api/data' && req.method === 'GET') {
       const data = loadData();
-      saveData(data); // persist any cleanup
       sendJson(res, 200, { ok: true, data });
       return;
     }
@@ -327,6 +327,15 @@ const server = http.createServer(async (req, res) => {
       }
       saveData(data);
       sendJson(res, 200, { ok: true, counters: data.counters });
+      return;
+    }
+
+    if (reqPath === '/api/save-settings' && req.method === 'POST') {
+      const payload = await parseJsonBody(req);
+      const data = loadData();
+      data.settings = Object.assign({}, data.settings || {}, payload || {});
+      saveData(data, true);
+      sendJson(res, 200, { ok: true, settings: data.settings });
       return;
     }
 

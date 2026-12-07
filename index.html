@@ -189,7 +189,6 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 @property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
 @keyframes spin{to{--ang:360deg}}
 .pt{display:none!important}
-15%{opacity:.5}100%{transform:translateY(-110vh) scale(1.2);opacity:0}}
 .lc::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--ang),transparent 0 70%,var(--ac));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 4s linear infinite}
 .lc>*:nth-child(6){animation-delay:.3s}
 .otp{position:relative;display:flex;justify-content:center;gap:12px;margin:16px 0 10px}
@@ -772,6 +771,7 @@ async function saveEncryptedVault() {
       memDrafts,
       issued,
       bizMap: { lz: B.lz.def, ksc: B.ksc.def, sg: B.sg.def },
+      retentionYears: getConfiguredRetentionYears(),
       savedAt: Date.now()
     };
     const env = await encryptPayload(payload, null, 'vault', 'never', null);
@@ -844,6 +844,11 @@ async function initSync() {
             if (B[k] && d.biz[k]) Object.assign(B[k].def, d.biz[k]);
           }
         }
+        if (d.settings && d.settings.retentionYears) {
+          setConfiguredRetentionYears(d.settings.retentionYears);
+          if ($('retentionSelect')) $('retentionSelect').value = String(d.settings.retentionYears);
+          updateRetentionDesc();
+        }
         serverOk = true;
       }
     }
@@ -879,6 +884,11 @@ async function initSync() {
         for (const k in vault.bizMap) {
           if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
         }
+      }
+      if (vault.retentionYears) {
+        setConfiguredRetentionYears(vault.retentionYears);
+        if ($('retentionSelect')) $('retentionSelect').value = String(vault.retentionYears);
+        updateRetentionDesc();
       }
     }
   }
@@ -1394,20 +1404,22 @@ const WEEK=7*864e5;
 async function putDr(d){
  memDrafts=d;
  try{
+  const tasks=[];
   for(const k of ['lz','ksc','sg']){
    for(const item of (d[k]||[])){
-    apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{});
+    tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{}));
    }
   }
-  await saveEncryptedVault();
+  tasks.push(saveEncryptedVault());
   if(isFirebaseConfigured()){
    const retention=getConfiguredRetentionYears();
    for(const k of ['lz','ksc','sg']){
     for(const item of (d[k]||[])){
-     saveDraft(k, item, retention).catch(()=>{});
+     tasks.push(saveDraft(k, item, retention).catch(()=>{}));
     }
    }
   }
+  await Promise.all(tasks);
  }catch(e){}
 }
 function getDr(){
@@ -1461,7 +1473,7 @@ $('next').onclick = async () => {
  issued[key]=issued[key]||{};
  const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
- if(editId){
+ if(editId&&String(editId).toUpperCase()===String(no).toUpperCase()){
   const r=d[key].find(z=>z.id===editId||z.no===editId);
   if(r){r.f=f;r.at=Date.now();r.no=no}
   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
@@ -2045,7 +2057,7 @@ async function handleConfirmAction(){
  try {
   if (pendingSettingsAction === 'counters') {
     // Reset bill counters back to 1
-    const yNow = yr();
+    const yNow = key ? yr() : String(nowYear());
     for (const k of ['lz', 'ksc', 'sg']) {
      ctr[k] = { [yNow]: 1 };
     }
@@ -2071,7 +2083,7 @@ async function handleConfirmAction(){
     allBills = {};
     window.allBills = {};
     memDrafts = { lz: [], ksc: [], sg: [] };
-    const yNow = yr();
+    const yNow = key ? yr() : String(nowYear());
     for (const k of ['lz', 'ksc', 'sg']) {
      ctr[k] = { [yNow]: 1 };
     }
@@ -2102,6 +2114,8 @@ async function handleConfirmAction(){
     setConfiguredRetentionYears(val);
     updateRetentionDesc();
     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
+    await saveEncryptedVault();
+    try { await apiFetch('/api/save-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionYears: val }) }); } catch(e){}
     if (isFirebaseConfigured()) {
      saveSettings({ retentionYears: val }).catch(err => {
       console.warn('saveSettings notice:', err.message);
@@ -2130,6 +2144,8 @@ async function handleConfirmAction(){
        purgedRAM += (before - memDrafts[k].length);
       }
      }
+     await saveEncryptedVault();
+     if(key&&B[key])draw();else home();
      renderDrafts();
      if ($('cal') && !$('cal').hidden) renderCal(0);
      msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedRAM} session records purged`);
