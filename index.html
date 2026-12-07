@@ -433,7 +433,7 @@ body.locked .home,body.locked .wrap{filter:none}
 .prep{margin-top:26px;text-align:right}.prep i{color:#444;margin-right:12px}
 .pre{white-space:pre-line}
 table.btbl{width:100%;border-collapse:collapse;margin-top:4px}
-table.btbl thead th{font-weight:700;text-align:center;padding:7px 10px;background:#efefef;border:1px solid #000;border-top:1.5px solid #000}
+table.btbl thead th{font-weight:700;text-align:center;padding:7px 10px;background:#efefef;border:1px solid #000;border-top:1.5px solid #000;border-bottom:1.5px solid #000}
 table.btbl thead th:first-child,table.btbl tbody td:first-child{border-left:1.5px solid #000}
 table.btbl thead th:last-child,table.btbl tbody td:last-child{width:145px;border-right:1.5px solid #000}
 table.btbl tbody td{padding:5px 10px;vertical-align:middle;text-align:center;border:1px solid #000;height:24px}
@@ -952,7 +952,6 @@ function draw(){liveTotal();
  let t=0;
  const filled=items.filter(x=>x.d||x.a);
  let rows=filled.map(x=>{t+=Number(x.a)||0;return`<tr><td>${esc(x.d)}</td><td>${x.a===''?'':Number(x.a).toLocaleString('en-IN')}</td></tr>`}).join('');
- for(let i=filled.length;i<5;i++)rows+='<tr><td>&nbsp;</td><td></td></tr>';
  const q=by.replace(/\w\S*/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase());
  $('bill').innerHTML=`<div class="hd"><div class="brand">${B[k].logo?`<img alt="" src="${B[k].logo}">`:''}<div><b>${esc(B[k].name)}</b>${B[k].sub?`<span>${esc(B[k].sub)}</span>`:''}${b.tag?`<span>${esc(b.tag)}</span>`:''}</div></div><div class="ti">Bill/Invoice</div></div>
 <div class="mid"><div><div class="pre">${esc(b.addr)}</div>${b.phone?`Phone : ${esc(b.phone)}<br>`:''}${b.email?`Gmail : ${esc(b.email)}`:''}</div>
