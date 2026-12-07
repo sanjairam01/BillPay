@@ -750,6 +750,47 @@ function runLocalCleanup() {
   getDr();
 }
 
+async function apiFetch(endpoint, opts = {}) {
+  try {
+    const res = await fetch(endpoint, opts);
+    if (res.ok) return res;
+  } catch (e) {}
+  if (location.protocol === 'file:' || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port !== '3000')) {
+    return fetch('http://127.0.0.1:3000' + endpoint, opts);
+  }
+  throw new Error('Server API unavailable');
+}
+
+const VAULT_KEY = 'billspay_enc_vault_v1';
+
+async function saveEncryptedVault() {
+  if (!getActiveEncryptionKey()) return;
+  try {
+    const payload = {
+      ctr,
+      allBills,
+      memDrafts,
+      issued,
+      bizMap: { lz: B.lz.def, ksc: B.ksc.def, sg: B.sg.def },
+      savedAt: Date.now()
+    };
+    const env = await encryptPayload(payload, null, 'vault', 'never', null);
+    localStorage.setItem(VAULT_KEY, JSON.stringify(env));
+  } catch (e) {}
+}
+
+async function loadEncryptedVault() {
+  if (!getActiveEncryptionKey()) return null;
+  try {
+    const raw = localStorage.getItem(VAULT_KEY);
+    if (!raw) return null;
+    const env = JSON.parse(raw);
+    return await decryptPayload(env);
+  } catch (e) {
+    return null;
+  }
+}
+
 function rebuildIssuedFromBills() {
   issued = { lz: {}, ksc: {}, sg: {} };
   for (const no in (allBills || {})) {
@@ -771,7 +812,7 @@ async function initSync() {
 
   // 1. Load from local / LAN Node server (db.json)
   try {
-    const res = await fetch('/api/data', { cache: 'no-store' });
+    const res = await apiFetch('/api/data', { cache: 'no-store' });
     if (res.ok) {
       const json = await res.json();
       if (json && json.ok && json.data) {
@@ -808,6 +849,38 @@ async function initSync() {
     }
   } catch (e) {
     console.warn('Server sync notice:', e.message);
+  }
+
+  // 2. Load from encrypted browser vault if server & cloud have no records yet
+  const serverEmpty = serverOk && Object.keys(allBills).length === 0 && !Object.keys(ctr.lz || {}).length && !Object.keys(ctr.ksc || {}).length && !Object.keys(ctr.sg || {}).length;
+  if ((!serverOk && !isFirebaseConfigured()) || serverEmpty) {
+    const vault = await loadEncryptedVault();
+    if (vault && typeof vault === 'object') {
+      if (vault.ctr) {
+        for (const k of ['lz', 'ksc', 'sg']) {
+          ctr[k] = ctr[k] || {};
+          Object.assign(ctr[k], vault.ctr[k] || {});
+        }
+      }
+      if (vault.allBills && typeof vault.allBills === 'object') {
+        for (const no in vault.allBills) {
+          const b = vault.allBills[no];
+          if (b && !isRecordExpired(b)) allBills[no] = b;
+        }
+        window.allBills = allBills;
+        rebuildIssuedFromBills();
+      }
+      if (vault.memDrafts) {
+        for (const k of ['lz', 'ksc', 'sg']) {
+          memDrafts[k] = (vault.memDrafts[k] || []).filter(dr => !isRecordExpired(dr));
+        }
+      }
+      if (vault.bizMap) {
+        for (const k in vault.bizMap) {
+          if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
+        }
+      }
+    }
   }
 
   // 2. Load from Cloud Firestore if configured
@@ -872,6 +945,7 @@ async function initSync() {
   }
 
   runLocalCleanup();
+  if (serverOk || cloudOk) await saveEncryptedVault();
   isOnline = serverOk || cloudOk;
   if (isOnline) {
     updateSyncUI('online', serverOk && !cloudOk ? 'Saved on server (db.json)' : 'Saved online (Encrypted)');
@@ -895,11 +969,12 @@ async function syncSaveBill(bData) {
   allBills[bData.no] = bData;
   window.allBills = allBills;
   liveTotal();
+  await saveEncryptedVault();
   let serverSaved = false;
   let cloudSaved = false;
 
   try {
-    const res = await fetch('/api/save-bill', {
+    const res = await apiFetch('/api/save-bill', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -941,12 +1016,13 @@ async function syncSaveBill(bData) {
 function syncCountBill(k, no, y, nextCount) {
   (async () => {
     try {
-      await fetch('/api/count-bill', {
+      await apiFetch('/api/count-bill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key: k, no, year: y, nextCounter: nextCount })
       });
     } catch (e) {}
+    await saveEncryptedVault();
     if (isFirebaseConfigured()) {
       try {
         const currSettings = (await getSettings()) || {};
@@ -961,12 +1037,13 @@ function syncCountBill(k, no, y, nextCount) {
 
 async function syncSaveBiz(k, bData) {
   try {
-    await fetch('/api/save-biz', {
+    await apiFetch('/api/save-biz', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key: k, biz: bData })
     });
   } catch (e) {}
+  await saveEncryptedVault();
   if (isFirebaseConfigured()) {
     try {
       await saveBusinessDetails(k, bData);
@@ -1293,9 +1370,10 @@ async function putDr(d){
  try{
   for(const k of ['lz','ksc','sg']){
    for(const item of (d[k]||[])){
-    fetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{});
+    apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{});
    }
   }
+  await saveEncryptedVault();
   if(isFirebaseConfigured()){
    const retention=getConfiguredRetentionYears();
    for(const k of ['lz','ksc','sg']){
@@ -1333,16 +1411,17 @@ $('drafts').addEventListener('click',async e=>{
   const drItem=(d[key]||[]).find(z=>z.id===x);
   d[key]=(d[key]||[]).filter(z=>z.id!==x);
   try{
-   await fetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,id:x,no:drItem?drItem.no:''})}).catch(()=>{});
+   await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,id:x,no:drItem?drItem.no:''})}).catch(()=>{});
    if(isFirebaseConfigured())await deleteDraft(key, x);
    if(drItem&&drItem.no){
     if(isFirebaseConfigured())await deleteDraft(key, drItem.no);
     if(allBills&&allBills[drItem.no]){
      delete allBills[drItem.no];
-     await fetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
+     await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
      if(isFirebaseConfigured())await deleteBill(drItem.no);
     }
    }
+   await saveEncryptedVault();
   }catch(err){}
   if(editId===x){editId=null;editNo=null;draw()}
   liveTotal();
@@ -1737,7 +1816,7 @@ async function safeDeleteBill(no){
     memDrafts[k]=memDrafts[k].filter(d=>d.no!==no&&d.id!==no);
     if(memDrafts[k].length!==prevLen){
      drChanged=true;
-     await fetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,id:no,no})}).catch(()=>{});
+     await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,id:no,no})}).catch(()=>{});
      if(isFirebaseConfigured())await deleteDraft(k, no).catch(()=>{});
     }
    }
@@ -1748,7 +1827,7 @@ async function safeDeleteBill(no){
   }
 
   try{
-   await fetch('/api/delete-bill',{
+   await apiFetch('/api/delete-bill',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({no})
@@ -1756,6 +1835,7 @@ async function safeDeleteBill(no){
   }catch(e){
    console.warn('Server delete error:',e);
   }
+  await saveEncryptedVault();
 
   if(editId===no||manualNo===no||$('no').value===no){
    manualNo=null;
@@ -1949,7 +2029,8 @@ async function handleConfirmAction(){
     editId = null;
     editNo = null;
     if (isFirebaseConfigured()) await resetCloudCounters().catch(()=>{});
-    try { await fetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
+    try { await apiFetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
+    await saveEncryptedVault();
     if (key && B[key]) {
      resetForm();
      $('no').value = num(key, yNow);
@@ -1975,7 +2056,7 @@ async function handleConfirmAction(){
      sessionStorage.clear();
     } catch(e){}
     if (isFirebaseConfigured()) await resetAllCloudData().catch(()=>{});
-    try { await fetch('/api/reset-all', { method: 'POST' }); } catch(e){}
+    try { await apiFetch('/api/reset-all', { method: 'POST' }); } catch(e){}
     manualNo = null;
     editId = null;
     editNo = null;
