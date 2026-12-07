@@ -57,6 +57,21 @@ export function base64ToBuffer(base64) {
   return bytes;
 }
 
+function deriveFallbackSecret(masterPassword, salt) {
+  let h1 = 0x12345678, h2 = 0x87654321, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+  const input = String(masterPassword) + ':' + String(salt);
+  for (let r = 0; r < 2048; r++) {
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 = Math.imul(h1 ^ (ch + i), 0x5bd1e995);
+      h2 = Math.imul(h2 ^ (ch + r), 0x27d4eb2d);
+      h3 = Math.imul(h3 ^ h1, 0x165667b1);
+      h4 = Math.imul(h4 ^ h2, 0xcc9e2d51);
+    }
+  }
+  return [h1, h2, h3, h4].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 /**
  * Derive an AES-256-GCM CryptoKey from master password via PBKDF2-SHA-256 (600,000 rounds)
  */
@@ -70,7 +85,7 @@ export async function deriveEncryptionKey(masterPassword, salt = DEFAULT_SALT) {
   if (!c || !c.subtle) {
     const fallbackKey = {
       fallback: true,
-      masterPassword: String(masterPassword),
+      keyMaterial: deriveFallbackSecret(masterPassword, salt),
       algorithm: { name: 'AES-GCM', length: 256 },
       usages: ['encrypt', 'decrypt']
     };
@@ -170,7 +185,10 @@ export async function encryptPayload(dataObject, key = null, ownerUid = '', rete
       dataBuffer
     );
   } else {
-    cipherBuffer = simpleCipher(dataBuffer, encKey.masterPassword || '1848', iv);
+    if (!encKey.keyMaterial) {
+      throw new Error('No active fallback encryption key.');
+    }
+    cipherBuffer = simpleCipher(dataBuffer, encKey.keyMaterial, iv);
   }
 
   return {
@@ -220,7 +238,10 @@ export async function decryptPayload(encryptedDoc, key = null) {
       const dec = new TextDecoder();
       jsonString = dec.decode(decryptedBuffer);
     } else {
-      const decryptedBuffer = simpleCipher(cipherBuffer, encKey.masterPassword || '1848', iv);
+      if (!encKey.keyMaterial) {
+        throw new Error('No active fallback encryption key.');
+      }
+      const decryptedBuffer = simpleCipher(cipherBuffer, encKey.keyMaterial, iv);
       const dec = new TextDecoder();
       jsonString = dec.decode(decryptedBuffer);
     }

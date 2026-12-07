@@ -67,7 +67,7 @@ function cleanupData(data, skipCounterRecompute = false) {
     }
   }
 
-  // 4. Recompute counters to strictly match (highest bill number in year + 1)
+  // 4. Fill missing counters from bills only when a counter is not yet initialized (preserve Reset Bill Count)
   if (!skipCounterRecompute) {
     for (const k of ['lz', 'ksc', 'sg']) {
       data.counters[k] = data.counters[k] || {};
@@ -83,12 +83,21 @@ function cleanupData(data, skipCounterRecompute = false) {
         }
       }
       for (const y in maxPerYear) {
-        data.counters[k][y] = maxPerYear[y] + 1;
+        if (!data.counters[k][y]) {
+          data.counters[k][y] = maxPerYear[y] + 1;
+        }
       }
     }
   }
 
   return data;
+}
+
+let writeQueue = Promise.resolve();
+function withDbLock(fn) {
+  const next = writeQueue.then(fn, fn);
+  writeQueue = next.catch(() => {});
+  return next;
 }
 
 function loadData() {
@@ -171,6 +180,7 @@ const server = http.createServer(async (req, res) => {
 
   // ================= API ENDPOINTS =================
   if (reqPath.startsWith('/api/')) {
+    await withDbLock(async () => {
     if (reqPath === '/api/status' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, now: Date.now() });
       return;
@@ -266,7 +276,8 @@ const server = http.createServer(async (req, res) => {
       }
       const data = loadData();
       data.bills = data.bills || {};
-      if (data.bills[no]) {
+      const removed = data.bills[no];
+      if (removed) {
         delete data.bills[no];
       }
       // Also remove matching draft if any
@@ -275,7 +286,22 @@ const server = http.createServer(async (req, res) => {
           data.drafts[k] = data.drafts[k].filter(d => d.id !== no && d.no !== no);
         }
       }
-      saveData(data);
+      // Recompute counter for the affected business/year cleanly
+      if (removed && removed.key) {
+        const rk = removed.key;
+        const ry = String(removed.year || (removed.f && removed.f.date ? removed.f.date.slice(0, 4) : '') || new Date().getFullYear());
+        let maxN = 0;
+        const re = new RegExp('^' + ry + '[A-Z]+(\\d+)$', 'i');
+        for (const bNo in data.bills) {
+          const b = data.bills[bNo];
+          if (!b || b.key !== rk) continue;
+          const m = String(bNo).match(re);
+          if (m && +m[1] > maxN) maxN = +m[1];
+        }
+        data.counters[rk] = data.counters[rk] || {};
+        data.counters[rk][ry] = maxN + 1;
+      }
+      saveData(data, true);
       sendJson(res, 200, { ok: true, bills: data.bills, counters: data.counters });
       return;
     }
@@ -333,6 +359,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     sendJson(res, 404, { ok: false, error: 'API route not found' });
+    });
     return;
   }
 

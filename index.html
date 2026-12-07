@@ -1133,7 +1133,6 @@ function countBill(){
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
  const record={key:key,no:no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f:snap()};
  syncSaveBill(record);
- if(numPart>0)syncCountBill(key,no,y,ctr[key][y]);
  editId=no;
  editNo=no;
  manualNo=no;
@@ -1328,7 +1327,7 @@ function renderDrafts(){
 }
 $('drafts').addEventListener('click',async e=>{
  const o=e.target.dataset.open,x=e.target.dataset.del,d=getDr();
- if(o){const r=(d[key]||[]).find(z=>z.id===o);if(!r)return;const f=r.f;$('date').value=f.date;$('cid').value=f.cid;$('to').value=f.to;$('cm').value=f.cm;$('by').value=f.by;items=f.items;renderItems();$('gstOn').checked=f.gstOn;$('gstRate').value=f.gstRate;$('disOn').checked=f.disOn;$('disVal').value=f.disVal;$('disType').value=f.disType;$('accOn').checked=f.accOn;syncOpt();editId=r.id;editNo=r.no;manualNo=r.no;draw();renderDrafts();window.scrollTo(0,0)}
+ if(o){const r=(d[key]||[]).find(z=>z.id===o);if(!r)return;const f=r.f||{};$('date').value=f.date||todayStr();$('cid').value=f.cid||defCid($('date').value);$('to').value=f.to||'';$('cm').value=f.cm||'';$('by').value=f.by||'SUJITH P';items=Array.isArray(f.items)&&f.items.length?JSON.parse(JSON.stringify(f.items)):[{d:'',a:''}];renderItems();$('gstOn').checked=!!f.gstOn;$('gstRate').value=f.gstRate!=null?f.gstRate:18;$('disOn').checked=!!f.disOn;$('disVal').value=f.disVal!=null?f.disVal:0;$('disType').value=f.disType||'p';$('accOn').checked=!!f.accOn;syncOpt();editId=r.id;editNo=r.no;manualNo=r.no;if($('no'))$('no').value=r.no;draw();renderDrafts();window.scrollTo(0,0)}
  if(x){
   const row=e.target.closest('.dr');
   const drItem=(d[key]||[]).find(z=>z.id===x);
@@ -1371,7 +1370,6 @@ $('next').onclick = async () => {
    if(numPart+1>(ctr[key][y]||0))ctr[key][y]=numPart+1;
   }
   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
-  if(numPart>0)syncCountBill(key,no,y,ctr[key][y]);
   msg('Saved bill '+no+' · total bills '+y+': '+issuedN(key,y));
  }
  await putDr(d);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
@@ -1384,6 +1382,8 @@ $('pdf').onclick=async()=>{
    backgroundColor:'#ffffff',
    useCORS:true,
    logging:false,
+   width:794,
+   windowWidth:1024,
    onclone:(doc)=>{
     const b=doc.getElementById('bill');
     if(b){
@@ -1416,7 +1416,7 @@ $('pdf').onclick=async()=>{
   const blob=pdf.output('blob'),name=curNo().replace(/[^\w.-]+/g,'_')+'.pdf';
   const dl=window.claude&&claude.use?await claude.use('downloads'):null;
   if(dl){await dl.save({filename:name,data:blob});const n=countBill();msg('PDF saved: '+name+(n?' · '+n:''));burst(btn)}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();const n=countBill();msg('PDF downloaded: '+name+(n?' · '+n:''));burst(btn)}
+  else{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);const n=countBill();msg('PDF downloaded: '+name+(n?' · '+n:''));burst(btn)}
  }catch(e){msg(e&&e.code==='declined'?'Save cancelled':'Could not make the PDF. Use Print and choose Save as PDF.')}
  btn.disabled=false;btn.classList.remove('busy');
 };
