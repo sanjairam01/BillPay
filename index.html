@@ -179,25 +179,30 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .otp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;padding:0;border:0;background:transparent;caret-color:transparent;cursor:text;z-index:2}
 .otp.bad{animation:sh .4s}.otp.bad i{border-color:#dc2626;background:rgba(220,38,38,.08);box-shadow:0 0 0 4px rgba(220,38,38,.15)}.otp.bad i .pdot{background:#dc2626}
 .otp.locked-out i{opacity:.45;border-color:#dc2626;cursor:not-allowed}
-.key-stage{position:relative;min-height:132px;margin:12px auto 6px;display:grid;place-items:center}
+.key-stage{position:relative;min-height:152px;margin:10px auto 6px;display:grid;place-items:center}
 #keyCutWrap,#padlockWrap,#unlockSeal{width:100%;transition:opacity .28s ease,transform .32s cubic-bezier(.2,.9,.3,1.15)}
-#keyCutWrap svg,#padlockWrap svg{display:block;width:100%;max-width:306px;height:auto;margin:0 auto;overflow:visible}
+#keyCutWrap svg,#padlockWrap svg,#unlockSeal svg.seal-svg{display:block;width:100%;max-width:318px;height:auto;margin:0 auto;overflow:visible}
 #keyCutWrap[hidden],#padlockWrap[hidden],#unlockSeal[hidden]{display:none!important}
 .key-spark{opacity:0;transform-origin:center}
-.key-spark.pop{animation:sparkPop .45s ease-out forwards}
-@keyframes sparkPop{0%{opacity:1;transform:scale(.4)}50%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.5)}}
-#padKeyInsert{transition:transform .42s cubic-bezier(.2,.9,.3,1.1)}
-#padShackle{transition:transform .48s cubic-bezier(.3,1.5,.5,1)}
-#padlockWrap.open #padShackle{transform:translateY(-11px)}
-.tumbler{transition:transform .32s cubic-bezier(.3,1.4,.5,1)}
-#padlockWrap.testing .tumbler{animation:pinBounce .38s ease-in-out infinite alternate}
-#padlockWrap.testing .tumbler:nth-of-type(2n){animation-delay:.12s}
-@keyframes pinBounce{0%{transform:translateY(-5px)}100%{transform:translateY(4px)}}
-#shearLine{stroke:#94a3b8;stroke-dasharray:4 3;transition:stroke .25s}
-#padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2}
-#padlockWrap.open #shearLine{stroke:#10b981;stroke-dasharray:none;stroke-width:2}
-#unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px 0}
-.seal-badge{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#34d399,#059669);color:#fff;box-shadow:0 0 0 8px rgba(16,185,129,.18),0 10px 26px rgba(16,185,129,.4);animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
+.key-spark.pop{animation:sparkPop .48s ease-out forwards}
+@keyframes sparkPop{0%{opacity:1;transform:translateY(-6px) scale(.65)}45%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(2px) scale(1.35)}}
+#padKeyInsert{transform-origin:center;animation:keySlideIn .42s cubic-bezier(.2,.9,.3,1.05) both}
+@keyframes keySlideIn{from{transform:translateX(38px);opacity:.65}to{transform:translateX(0);opacity:1}}
+#padShackle{transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+#padlockWrap.open #padShackle{transform:translateY(-12px)}
+#padlockWrap.bad{animation:sh .42s}
+.tumbler{transition:transform .34s cubic-bezier(.3,1.4,.5,1)}
+#padlockWrap.testing .tumbler{animation:pinBounce .34s ease-in-out infinite alternate}
+#padlockWrap.testing .tumbler:nth-of-type(2n){animation-delay:.11s}
+@keyframes pinBounce{0%{transform:translateY(-5.5px)}100%{transform:translateY(4.5px)}}
+#shearLine{stroke:#94a3b8;stroke-dasharray:4 3;transition:stroke .25s,opacity .25s}
+#shearGlow{opacity:0;transition:opacity .28s}
+#padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2.2}
+#padlockWrap.bad #shearGlow{opacity:1}
+#padlockWrap.open #shearLine{stroke:#10b981;stroke-dasharray:none;stroke-width:2.2}
+#padlockWrap.open #shearGlow{opacity:1}
+#unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0}
+.seal-pop{transform-origin:160px 58px;animation:pop .52s cubic-bezier(.2,1.45,.4,1) both}
 .key-hint{font-size:12px;color:var(--mu);margin:2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
 .lc .err{color:#dc2626;font-size:12.5px;font-weight:600;margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.25)}
 .lockout-bar{height:4px;border-radius:99px;background:rgba(220,38,38,.18);overflow:hidden;margin:6px 0 2px}
@@ -585,58 +590,111 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
  <div class="otp" id="otp"><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="4-digit PIN" readonly></div>
  <div class="key-stage" id="keyStage">
   <div id="keyCutWrap">
-   <svg id="goldKeySvg" viewBox="0 0 320 74" aria-hidden="true">
+   <svg id="goldKeySvg" viewBox="0 0 320 84" aria-hidden="true">
     <defs>
-     <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff4b8"/><stop offset="28%" stop-color="#eab342"/><stop offset="68%" stop-color="#c68617"/><stop offset="100%" stop-color="#f5d167"/>
+     <radialGradient id="floorSh" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity=".28"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+     <linearGradient id="goldCyl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a86d10"/><stop offset="16%" stop-color="#fff7cc"/><stop offset="32%" stop-color="#f6cc5a"/><stop offset="56%" stop-color="#cb8b1b"/><stop offset="76%" stop-color="#7c4c07"/><stop offset="90%" stop-color="#efc14c"/><stop offset="100%" stop-color="#704405"/>
      </linearGradient>
-     <linearGradient id="goldBow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffe787"/><stop offset="50%" stop-color="#d5941e"/><stop offset="100%" stop-color="#8b5a09"/>
+     <linearGradient id="goldGroove" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5d3704"/><stop offset="55%" stop-color="#9e660f"/><stop offset="100%" stop-color="#fce38a"/>
      </linearGradient>
-     <filter id="keySh" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".22"/></filter>
+     <linearGradient id="goldBow3d" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff3b0"/><stop offset="30%" stop-color="#eab13d"/><stop offset="65%" stop-color="#b57410"/><stop offset="100%" stop-color="#6b3f04"/>
+     </linearGradient>
+     <linearGradient id="laserBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0"/><stop offset="45%" stop-color="#a5b4fc" stop-opacity=".75"/><stop offset="85%" stop-color="#fde047" stop-opacity=".95"/><stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+     </linearGradient>
+     <radialGradient id="sparkFlare" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/><stop offset="35%" stop-color="#fde047"/><stop offset="70%" stop-color="#f59e0b" stop-opacity=".45"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+     </radialGradient>
+     <filter id="keySh" x="-10%" y="-25%" width="120%" height="165%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".28"/></filter>
     </defs>
+    <ellipse cx="164" cy="71" rx="138" ry="8" fill="url(#floorSh)"/>
     <g filter="url(#keySh)">
-     <path id="keyBladePath" d="M22 25 H248 V51 H22 Q16 51 16 44 V32 Q16 25 22 25 Z" fill="url(#goldGrad)" stroke="#9a640b" stroke-width="1.2"/>
-     <rect x="24" y="36" width="218" height="4.5" rx="2" fill="#9b660d" opacity=".45"/>
-     <rect x="246" y="21" width="9" height="34" rx="4" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.2"/>
-     <circle cx="281" cy="38" r="21" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.4"/>
-     <circle cx="281" cy="38" r="9.5" fill="var(--card)" stroke="#9a640b" stroke-width="1.2"/>
-     <circle cx="281" cy="14" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
-     <circle cx="281" cy="62" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
-     <circle cx="305" cy="38" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
+     <path id="keyBladePath" d="M22 25 H248 V53 H22 Q15 53 15 45 V33 Q15 25 22 25 Z" fill="url(#goldCyl)" stroke="#7a4c06" stroke-width="1.2"/>
+     <rect x="23" y="37" width="218" height="5.5" rx="2.7" fill="url(#goldGroove)" opacity=".92"/>
+     <rect x="242" y="21" width="6" height="36" rx="2.5" fill="url(#goldCyl)" stroke="#744605" stroke-width="1"/>
+     <rect x="249" y="23" width="5" height="32" rx="2" fill="url(#goldBow3d)" stroke="#744605" stroke-width="1"/>
+     <circle cx="283" cy="14" r="6" fill="url(#goldBow3d)" stroke="#744605" stroke-width="1.1"/>
+     <circle cx="283" cy="64" r="6" fill="url(#goldBow3d)" stroke="#744605" stroke-width="1.1"/>
+     <circle cx="308" cy="39" r="6" fill="url(#goldBow3d)" stroke="#744605" stroke-width="1.1"/>
+     <circle cx="283" cy="39" r="22" fill="url(#goldBow3d)" stroke="#744605" stroke-width="1.4"/>
+     <circle cx="283" cy="39" r="16" fill="none" stroke="#fff3b0" stroke-width="1" opacity=".55"/>
+     <circle cx="283" cy="39" r="9.5" fill="var(--card)" stroke="#8b5a09" stroke-width="1.5"/>
     </g>
     <g id="keySparks"></g>
    </svg>
   </div>
   <div id="padlockWrap" hidden>
-   <svg id="padlockSvg" viewBox="0 -14 320 156" aria-hidden="true">
+   <svg id="padlockSvg" viewBox="0 -16 320 162" aria-hidden="true">
     <defs>
+     <radialGradient id="padFloorSh" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity=".34"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+     <linearGradient id="shackleMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#64748b"/><stop offset="28%" stop-color="#f8fafc"/><stop offset="55%" stop-color="#94a3b8"/><stop offset="85%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#475569"/>
+     </linearGradient>
      <linearGradient id="padBodyGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f9db7c"/><stop offset="45%" stop-color="#d49322"/><stop offset="100%" stop-color="#9e660c"/>
+      <stop offset="0%" stop-color="#fff0a8"/><stop offset="24%" stop-color="#eab342"/><stop offset="58%" stop-color="#b97812"/><stop offset="84%" stop-color="#df9f2b"/><stop offset="100%" stop-color="#7c4c07"/>
+     </linearGradient>
+     <linearGradient id="padChamber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0e14"/><stop offset="50%" stop-color="#1a1f2c"/><stop offset="100%" stop-color="#0d1017"/>
      </linearGradient>
      <linearGradient id="padGoldGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff4b8"/><stop offset="30%" stop-color="#eab342"/><stop offset="70%" stop-color="#c68617"/><stop offset="100%" stop-color="#f5d167"/>
+      <stop offset="0%" stop-color="#a86d10"/><stop offset="18%" stop-color="#fff7cc"/><stop offset="36%" stop-color="#f6cc5a"/><stop offset="65%" stop-color="#cb8b1b"/><stop offset="85%" stop-color="#7c4c07"/><stop offset="100%" stop-color="#efc14c"/>
      </linearGradient>
      <linearGradient id="padGoldBow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffe787"/><stop offset="50%" stop-color="#d5941e"/><stop offset="100%" stop-color="#8b5a09"/>
+      <stop offset="0%" stop-color="#fff3b0"/><stop offset="35%" stop-color="#eab13d"/><stop offset="70%" stop-color="#b57410"/><stop offset="100%" stop-color="#6b3f04"/>
      </linearGradient>
      <linearGradient id="pinMetal" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#94a3b8"/><stop offset="50%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/>
+      <stop offset="0%" stop-color="#334155"/><stop offset="28%" stop-color="#cbd5e1"/><stop offset="48%" stop-color="#ffffff"/><stop offset="72%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#1e293b"/>
      </linearGradient>
+     <linearGradient id="badShearGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0"/><stop offset="50%" stop-color="#ef4444" stop-opacity=".55"/><stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+     </linearGradient>
+     <linearGradient id="goodShearGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0"/><stop offset="50%" stop-color="#10b981" stop-opacity=".55"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+     </linearGradient>
+     <filter id="padSh" x="-12%" y="-12%" width="124%" height="132%"><feDropShadow dx="0" dy="6" stdDeviation="4.5" flood-color="#000" flood-opacity=".35"/></filter>
     </defs>
+    <ellipse cx="144" cy="137" rx="116" ry="8" fill="url(#padFloorSh)"/>
     <g id="padShackle">
-     <path d="M96 42 V28 A64 64 0 0 1 224 28 V42" fill="none" stroke="#94a3b8" stroke-width="13" stroke-linecap="round"/>
-     <path d="M96 42 V28 A64 64 0 0 1 224 28 V42" fill="none" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+     <path d="M84 44 V26 A60 60 0 0 1 204 26 V44" fill="none" stroke="#334155" stroke-width="15" stroke-linecap="round"/>
+     <path d="M84 44 V26 A60 60 0 0 1 204 26 V44" fill="none" stroke="url(#shackleMetal)" stroke-width="12" stroke-linecap="round"/>
+     <path d="M84 40 V26 A60 60 0 0 1 204 26 V40" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>
     </g>
-    <rect x="34" y="38" width="234" height="94" rx="16" fill="url(#padBodyGrad)" stroke="#8b5a09" stroke-width="1.6"/>
-    <rect x="44" y="48" width="214" height="74" rx="10" fill="#1e222d" stroke="#7c5008" stroke-width="1.2"/>
-    <line id="shearLine" x1="46" y1="86" x2="256" y2="86" stroke-width="1.5"/>
+    <g filter="url(#padSh)">
+     <rect x="26" y="38" width="236" height="96" rx="17" fill="url(#padBodyGrad)" stroke="#7c4c07" stroke-width="1.6"/>
+     <rect x="29" y="41" width="230" height="90" rx="14" fill="none" stroke="#fff4b8" stroke-width="1.1" opacity=".65"/>
+     <rect x="75" y="38" width="18" height="6" rx="2" fill="#334155"/><rect x="195" y="38" width="18" height="6" rx="2" fill="#334155"/>
+     <circle cx="37" cy="49" r="3" fill="#9a640b" stroke="#fff3b0" stroke-width=".7"/>
+     <circle cx="251" cy="49" r="3" fill="#9a640b" stroke="#fff3b0" stroke-width=".7"/>
+     <circle cx="37" cy="123" r="3" fill="#9a640b" stroke="#fff3b0" stroke-width=".7"/>
+     <circle cx="251" cy="123" r="3" fill="#9a640b" stroke="#fff3b0" stroke-width=".7"/>
+     <rect x="37" y="45" width="214" height="77" rx="11" fill="none" stroke="#fef08a" stroke-width=".9" stroke-dasharray="2 3" opacity=".6"/>
+     <rect x="41" y="49" width="206" height="69" rx="9" fill="url(#padChamber)" stroke="#684005" stroke-width="1.4"/>
+     <text x="144" y="130" text-anchor="middle" fill="#5c3603" font-size="7.5" font-weight="800" letter-spacing="2.4" opacity=".85">BILLPAY • SECURE</text>
+    </g>
+    <rect id="shearGlow" x="42" y="75" width="204" height="18" fill="url(#badShearGrad)"/>
+    <line id="shearLine" x1="43" y1="84" x2="245" y2="84" stroke-width="1.5"/>
     <g id="padTumblers"></g>
     <g id="padKeyInsert"></g>
    </svg>
   </div>
   <div id="unlockSeal" hidden>
-   <div class="seal-badge"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+   <svg class="seal-svg" viewBox="0 0 320 118" aria-hidden="true">
+    <defs>
+     <radialGradient id="sealBg" cx="38%" cy="30%" r="65%"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="45%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></radialGradient>
+     <radialGradient id="sealAura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".42"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+     <linearGradient id="sealKeyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a86d10"/><stop offset="25%" stop-color="#fff5c0"/><stop offset="60%" stop-color="#d49322"/><stop offset="100%" stop-color="#7c4c07"/></linearGradient>
+    </defs>
+    <circle cx="160" cy="58" r="56" fill="url(#sealAura)"/>
+    <g id="sealKeyBg"></g>
+    <g class="seal-pop">
+     <path d="M160 15 L170 21 L181 18 L188 27 L199 28 L202 39 L211 45 L209 56 L214 66 L207 75 L207 86 L197 91 L192 101 L181 101 L172 108 L162 104 L151 108 L143 101 L132 101 L127 91 L117 86 L117 75 L110 66 L115 56 L113 45 L122 39 L125 28 L136 27 L143 18 L154 21 Z" fill="url(#sealBg)" stroke="#065f46" stroke-width="1.5"/>
+     <circle cx="161" cy="61" r="32" fill="none" stroke="#d1fae5" stroke-width="1.4" opacity=".6"/>
+     <polyline points="145 61 156 72 178 49" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+   </svg>
   </div>
  </div>
  <div class="key-hint" id="keyHint">🔑 Every digit cuts your key</div>
@@ -1709,38 +1767,39 @@ function recordFailedPinAttempt(){
 }
 function resetPinAttempts(){saveLockGuard(0,0)}
 const KEY_X=[64,114,164,214];
-function cutDepth(d){return 5+((Number(d)*7+3)%10)*1.25}
+function cutDepth(d){return 5+((Number(d)*7+3)%10)*1.3}
 function buildBladePath(pin,topY,h){
  let pts='';const s=String(pin||'');
  for(let i=0;i<s.length&&i<4;i++){
   const x=KEY_X[i],dp=cutDepth(s[i]);
   pts+=` L${x-9} ${topY} L${x} ${(topY+dp).toFixed(1)} L${x+9} ${topY}`;
  }
- return `M22 ${topY}${pts} H248 V${topY+h} H22 Q16 ${topY+h} 16 ${topY+h-7} V${topY+7} Q16 ${topY} 22 ${topY} Z`;
+ return `M22 ${topY}${pts} H248 V${topY+h} H22 Q15 ${topY+h} 15 ${topY+h-8} V${topY+8} Q15 ${topY} 22 ${topY} Z`;
 }
 function triggerKeySpark(slotIdx){
  const g=$('keySparks');if(!g||slotIdx<0||slotIdx>=KEY_X.length)return;
  const cx=KEY_X[slotIdx],cy=26;
- g.innerHTML=`<g class="key-spark pop" transform="translate(${cx},${cy})"><circle r="11" fill="#fde047" opacity=".45"/><path d="M0 -13 L2.2 -2.2 L13 0 L2.2 2.2 L0 13 L-2.2 2.2 L-13 0 L-2.2 -2.2 Z" fill="#fef08a"/></g>`;
+ g.innerHTML=`<g class="key-spark pop"><rect x="${cx-2}" y="-14" width="4" height="40" rx="2" fill="url(#laserBeam)"/><circle cx="${cx}" cy="${cy}" r="14" fill="url(#sparkFlare)"/><path transform="translate(${cx},${cy})" d="M0 -11 L1.8 -1.8 L11 0 L1.8 1.8 L0 11 L-1.8 1.8 L-11 0 L-1.8 -1.8 Z" fill="#ffffff"/></g>`;
 }
 function buildPadlockVisual(pin,state){
- const tumG=$('padTumblers'),insG=$('padKeyInsert'),wrap=$('padlockWrap');
+ const tumG=$('padTumblers'),insG=$('padKeyInsert'),wrap=$('padlockWrap'),sg=$('shearGlow');
  if(!tumG||!insG||!wrap)return;
  wrap.classList.remove('testing','bad','open');
  if(state)wrap.classList.add(state);
+ if(sg)sg.setAttribute('fill',state==='open'?'url(#goodShearGrad)':'url(#badShearGrad)');
  const s=String(pin||'');
- const badOffsets=[-7,6,-5,8];
+ const badOffsets=[-7.5,6.5,-5.5,8];
  let tHtml='';
  for(let i=0;i<4;i++){
   const x=KEY_X[i];
   const off=state==='bad'?badOffsets[i]:0;
-  const springY=50,pinTop=61+off;
-  tHtml+=`<rect x="${x-7}" y="50" width="14" height="58" rx="4" fill="#11141c" stroke="#334155" stroke-width=".8"/>`;
-  tHtml+=`<path d="M${x-4} ${springY} L${x+4} ${springY+3} L${x-4} ${springY+6} L${x+4} ${springY+9} L${x-4} ${springY+12}" fill="none" stroke="#cbd5e1" stroke-width="1.3"/>`;
-  tHtml+=`<g class="tumbler"><rect x="${x-5}" y="${pinTop}" width="10" height="24" rx="3" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><polygon points="${x-5},${pinTop+24} ${x+5},${pinTop+24} ${x},${pinTop+30}" fill="#e2e8f0"/></g>`;
+  const pinTop=58+off;
+  tHtml+=`<rect x="${x-8}" y="51" width="16" height="62" rx="4" fill="#090c12" stroke="#334155" stroke-width=".9"/>`;
+  tHtml+=`<path d="M${x-4.5} 52 C${x+5} 53,${x+5} 55,${x-4.5} 56 C${x+5} 57,${x+5} 59,${x-4.5} 60" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
+  tHtml+=`<g class="tumbler"><rect x="${x-5.5}" y="${pinTop}" width="11" height="23" rx="2.5" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><rect x="${x-5.5}" y="${pinTop+22}" width="11" height="1.5" fill="#1e293b"/><polygon points="${x-5.5},${pinTop+24} ${x+5.5},${pinTop+24} ${x},${pinTop+31}" fill="url(#pinMetal)" stroke="#475569" stroke-width=".6"/></g>`;
  }
  tumG.innerHTML=tHtml;
- insG.innerHTML=`<g transform="translate(0,0)"><path d="${buildBladePath(s,90,20)}" fill="url(#padGoldGrad)" stroke="#9a640b" stroke-width="1.1"/><rect x="246" y="86" width="8" height="28" rx="3" fill="url(#padGoldBow)" stroke="#8b5a09" stroke-width="1"/><circle cx="279" cy="100" r="18" fill="url(#padGoldBow)" stroke="#8b5a09" stroke-width="1.2"/><circle cx="279" cy="100" r="7.5" fill="#1e222d" stroke="#9a640b" stroke-width="1"/></g>`;
+ insG.innerHTML=`<g><path d="${buildBladePath(s,88,22)}" fill="url(#padGoldGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="23" y="97" width="218" height="4.5" rx="2" fill="#5d3704" opacity=".55"/><rect x="243" y="84" width="6" height="30" rx="2" fill="url(#padGoldGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="79" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="119" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="301" cy="99" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="99" r="18" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1.3"/><circle cx="281" cy="99" r="8" fill="#1a1f2c" stroke="#9a640b" stroke-width="1.2"/></g>`;
 }
 function resetLockVisualState(){
  $('otp').hidden=false;
@@ -1807,7 +1866,7 @@ function lockRender(){
   d.classList.toggle('cur',k===n&&n<4);
  });
  const bp=$('keyBladePath');
- if(bp)bp.setAttribute('d',buildBladePath(pin,25,26));
+ if(bp)bp.setAttribute('d',buildBladePath(pin,25,28));
  if(n>prevPinLen&&n>0)triggerKeySpark(n-1);
  prevPinLen=n;
  const btn=$('pwGo');
@@ -1836,6 +1895,8 @@ async function tryUnlock(){
   $('lg').textContent="You're in";$('lp').textContent='Perfect fit · Unlocked securely';
   $('keyHint').textContent='✓ Key matched';
   setTimeout(()=>{
+   const sk=$('sealKeyBg');
+   if(sk)sk.innerHTML=`<path d="${buildBladePath(entered,48,24)}" fill="url(#sealKeyGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="243" y="45" width="6" height="30" rx="2" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="60" r="19" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1.2"/><circle cx="281" cy="60" r="8" fill="var(--card)" stroke="#9a640b" stroke-width="1.2"/>`;
    $('padlockWrap').hidden=true;$('unlockSeal').hidden=false;
    burst($('unlockSeal'));
    c.classList.add('ok');p.blur();
