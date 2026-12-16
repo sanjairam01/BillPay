@@ -213,10 +213,13 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 #padlockWrap.open #shearGlow{opacity:1}
 @keyframes glowPulse{0%,100%{opacity:.5}50%{opacity:1}}
 #unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0}
-.seal-aura{transform-origin:160px 58px;animation:auraPulse 2.2s ease-in-out infinite}
-@keyframes auraPulse{0%,100%{opacity:.75;transform:scale(.97)}50%{opacity:1;transform:scale(1.05)}}
-.seal-pop{transform-origin:160px 58px;animation:pop .52s cubic-bezier(.2,1.45,.4,1) both}
-.seal-chk{stroke-dasharray:60;stroke-dashoffset:60;animation:checkDraw .42s cubic-bezier(.2,.9,.3,1) .24s forwards}
+.seal-aura{transform-origin:161px 61px;animation:auraPulse 1.8s ease-in-out infinite}
+@keyframes auraPulse{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1.07)}}
+.seal-ring{transform-origin:161px 61px;opacity:0;animation:sealRing .75s cubic-bezier(.15,.85,.35,1) .08s forwards}
+@keyframes sealRing{0%{opacity:.85;transform:scale(.82)}100%{opacity:0;transform:scale(1.62)}}
+.seal-pop{transform-origin:161px 61px;animation:sealPop .48s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes sealPop{0%{opacity:0;transform:scale(.45) rotate(-14deg)}70%{opacity:1;transform:scale(1.06) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.seal-chk{stroke-dasharray:60;stroke-dashoffset:60;animation:checkDraw .36s cubic-bezier(.2,.9,.3,1) .14s forwards}
 @keyframes checkDraw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
 .key-hint{font-size:12px;color:var(--mu);margin:2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
 .lc .err{color:#dc2626;font-size:12.5px;font-weight:600;margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.25)}
@@ -696,14 +699,13 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
    </svg>
   </div>
   <div id="unlockSeal" hidden>
-   <svg class="seal-svg" viewBox="0 0 320 118" aria-hidden="true">
+   <svg class="seal-svg" viewBox="0 0 320 122" aria-hidden="true">
     <defs>
      <radialGradient id="sealBg" cx="38%" cy="30%" r="65%"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="45%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></radialGradient>
-     <radialGradient id="sealAura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".42"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></radialGradient>
-     <linearGradient id="sealKeyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a86d10"/><stop offset="25%" stop-color="#fff5c0"/><stop offset="60%" stop-color="#d49322"/><stop offset="100%" stop-color="#7c4c07"/></linearGradient>
+     <radialGradient id="sealAura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".46"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></radialGradient>
     </defs>
-    <circle class="seal-aura" cx="160" cy="58" r="56" fill="url(#sealAura)"/>
-    <g id="sealKeyBg"></g>
+    <circle class="seal-aura" cx="161" cy="61" r="56" fill="url(#sealAura)"/>
+    <circle class="seal-ring" cx="161" cy="61" r="38" fill="none" stroke="#34d399" stroke-width="2.6"/>
     <g class="seal-pop">
      <path d="M160 15 L170 21 L181 18 L188 27 L199 28 L202 39 L211 45 L209 56 L214 66 L207 75 L207 86 L197 91 L192 101 L181 101 L172 108 L162 104 L151 108 L143 101 L132 101 L127 91 L117 86 L117 75 L110 66 L115 56 L113 45 L122 39 L125 28 L136 27 L143 18 L154 21 Z" fill="url(#sealBg)" stroke="#065f46" stroke-width="1.5"/>
      <circle cx="161" cy="61" r="32" fill="none" stroke="#d1fae5" stroke-width="1.4" opacity=".6"/>
@@ -1913,10 +1915,8 @@ async function tryUnlock(){
   buildPadlockVisual(entered,'open');
   $('pwGo').className='p ok';$('pwGo').textContent="✓ You're in";
   $('lg').textContent="You're in";$('lp').textContent='Perfect fit · Unlocked securely';
-  $('keyHint').textContent='✓ Key matched';
+  $('keyHint').textContent='✓ Unlocked';
   setTimeout(()=>{
-   const sk=$('sealKeyBg');
-   if(sk)sk.innerHTML=`<path d="${buildBladePath(entered,48,24)}" fill="url(#sealKeyGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="243" y="45" width="6" height="30" rx="2" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="60" r="19" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1.2"/><circle cx="281" cy="60" r="8" fill="var(--card)" stroke="#9a640b" stroke-width="1.2"/>`;
    $('padlockWrap').hidden=true;$('unlockSeal').hidden=false;
    burst($('unlockSeal'));
    c.classList.add('ok');p.blur();
@@ -1940,7 +1940,7 @@ async function tryUnlock(){
       renderDrafts();
      } catch(e){}
     })();
-   },520);
+   },760);
   },360);
  }else{
   const res=recordFailedPinAttempt();
