@@ -176,7 +176,7 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .otp i .vline{position:absolute;top:calc(100% + 2px);left:50%;width:1.5px;height:18px;margin-left:-.75px;border-left:1.5px dashed color-mix(in srgb,var(--mu) 45%,transparent);pointer-events:none;transition:border-color .2s}
 .otp i.on .vline{border-left-color:color-mix(in srgb,#d99a26 75%,transparent)}
 @keyframes blink{50%{opacity:0}}
-.otp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;padding:0;border:0;background:transparent;caret-color:transparent;cursor:text;z-index:2}
+.otp input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;color:transparent;font-size:16px;padding:0;border:0;background:transparent;caret-color:transparent;cursor:text;z-index:3}
 .otp.bad{animation:sh .4s}.otp.bad i{border-color:#dc2626;background:rgba(220,38,38,.08);box-shadow:0 0 0 4px rgba(220,38,38,.15)}.otp.bad i .pdot{background:#dc2626}
 .otp.locked-out i{opacity:.45;border-color:#dc2626;cursor:not-allowed}
 .key-stage{position:relative;min-height:152px;margin:10px auto 6px;display:grid;place-items:center}
@@ -602,7 +602,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
  <div style="opacity:0;position:absolute;top:-9999px;left:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none;" aria-hidden="true"><input type="text" tabindex="-1" autocomplete="username"><input type="password" tabindex="-1" autocomplete="current-password"></div>
  <div class="lc-pill">🔒 Security Unlock</div>
  <h2 id="lg">Enter your PIN</h2><p id="lp">Enter your 4-digit PIN to continue</p>
- <div class="otp" id="otp"><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="4-digit PIN" readonly></div>
+ <div class="otp" id="otp"><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><input id="pinCode" name="billpay_pin_entry" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="4-digit PIN"></div>
  <div class="key-stage" id="keyStage">
   <div id="keyCutWrap">
    <svg id="goldKeySvg" viewBox="0 0 320 84" aria-hidden="true">
@@ -1972,29 +1972,47 @@ async function tryUnlock(){
   }
  }
 }
-function enablePw(){const p=$('pinCode');if(p&&!p.disabled&&p.hasAttribute('readonly'))p.removeAttribute('readonly')}
-function wipePw(){const p=$('pinCode');if(p){p.value='';prevPinLen=0;if(!p.disabled)p.setAttribute('readonly','true');lockRender()}}
-$('pwGo').onclick=()=>{enablePw();tryUnlock()};
-$('otp').addEventListener('click',()=>{enablePw();$('pinCode').focus()});
-$('lock').addEventListener('pointerdown',enablePw);
-$('lock').addEventListener('touchstart',enablePw);
-$('pinCode').addEventListener('input',()=>{
+function enablePw(){const p=$('pinCode');if(p&&p.hasAttribute('readonly'))p.removeAttribute('readonly')}
+function wipePw(){const p=$('pinCode');if(p){p.value='';prevPinLen=0;lockRender()}}
+function handlePinInput(){
  if(unlockBusy||updateLockoutCountdownUI())return;
  enablePw();
- const i=$('pinCode');i.value=i.value.replace(/\D/g,'').slice(0,4);
+ const i=$('pinCode');
+ i.value=i.value.replace(/\D/g,'').slice(0,4);
  $('otp').classList.remove('bad');
  if(!getLockGuardState().fails)$('pwErr').hidden=true;
  lockRender();
  if(i.value.length===4)setTimeout(tryUnlock,260);
-});
+}
+$('pwGo').onclick=()=>{enablePw();tryUnlock()};
+$('otp').addEventListener('click',()=>{enablePw();if(!$('pinCode').disabled)$('pinCode').focus()});
+$('lock').addEventListener('pointerdown',enablePw);
+$('lock').addEventListener('touchstart',enablePw,{passive:true});
+$('pinCode').addEventListener('input',handlePinInput);
 $('pinCode').addEventListener('keydown',e=>{enablePw();if(e.key==='Enter')tryUnlock()});
-$('lock').addEventListener('click',e=>{if(!e.target.closest('button')){enablePw();$('pinCode').focus()}});
-document.addEventListener('keydown',e=>{if(!$('lock').hidden&&!e.ctrlKey&&!e.metaKey&&e.key.length===1){enablePw();if(document.activeElement!==$('pinCode'))$('pinCode').focus()}});
+$('lock').addEventListener('click',e=>{if(!e.target.closest('button')&&!$('pinCode').disabled){enablePw();$('pinCode').focus()}});
+document.addEventListener('keydown',e=>{
+ if($('lock').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+ const p=$('pinCode');if(!p||p.disabled||unlockBusy||getLockGuardState().locked)return;
+ enablePw();
+ if(document.activeElement!==p){
+  if(/^\d$/.test(e.key)){
+   e.preventDefault();p.focus();
+   if(p.value.length<4){p.value+=e.key;handlePinInput()}
+   return;
+  }
+  if(e.key==='Backspace'){
+   e.preventDefault();p.focus();
+   if(p.value.length){p.value=p.value.slice(0,-1);handlePinInput()}
+   return;
+  }
+  if(e.key==='Enter'){e.preventDefault();tryUnlock();return}
+  if(e.key.length===1)p.focus();
+ }
+});
 $('pinCode').addEventListener('focus',enablePw);
 wipePw();
-updateLockoutCountdownUI();
-setTimeout(()=>{if(!$('lock').hidden&&!everUnlocked&&document.activeElement!==$('pinCode')&&!getPin())wipePw()},50);
-setTimeout(()=>{if(!$('lock').hidden&&!everUnlocked&&document.activeElement!==$('pinCode')&&!getPin())wipePw()},300);
+if(!updateLockoutCountdownUI())setTimeout(()=>{if(!$('lock').hidden&&!everUnlocked&&!$('pinCode').disabled)$('pinCode').focus()},60);
 window.addEventListener('pageshow',()=>{wipePw();updateLockoutCountdownUI()});
 const RMq=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function cardHTML(){return'<span class="fcard"><span class="fval">0</span></span>'}
@@ -2055,7 +2073,7 @@ function lockNow(){
  resetLockVisualState();unlockBusy=false;prevPinLen=0;
  $('lg').textContent='Enter your PIN';
  $('lp').textContent='Locked after 5 minutes of no activity. Enter your PIN.';$('pwErr').hidden=true;$('otp').classList.remove('bad');
- $('pinCode').value='';$('pinCode').setAttribute('readonly','true');lockRender();$('home').inert=true;$('app').inert=true;l.hidden=false;
+ $('pinCode').value='';enablePw();lockRender();$('home').inert=true;$('app').inert=true;l.hidden=false;
  if(!updateLockoutCountdownUI())setTimeout(()=>$('pinCode').focus(),50);
 }
 function idleCheck(){if($('lock').hidden&&Date.now()-lastAct>=IDLE)lockNow()}
