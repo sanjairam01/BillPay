@@ -535,6 +535,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
         <button type="button" class="sm-btn" id="gistCopyBtn" style="background:var(--bd);color:var(--tx)" hidden>Copy Sync Key</button>
         <button type="button" class="sm-btn sm-btn-danger" id="gistDisconnectBtn" hidden>Disconnect</button>
        </div>
+       <p id="gistStatusMsg" style="margin:8px 0 0;font-size:12px;font-weight:600;color:var(--ac)" hidden></p>
       </details>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
        <button type="button" class="sm-btn" id="btnExportBackup" style="background:var(--bd);color:var(--tx)">Export Encrypted Backup</button>
@@ -2492,6 +2493,7 @@ function openSettings(){
  popToggle(false);
  updateRetentionDesc();
  refreshGistSettingsUI();
+ if ($('gistStatusMsg')) $('gistStatusMsg').hidden = true;
  if ($('retentionSelect')) $('retentionSelect').value = String(getConfiguredRetentionYears());
  $('settingsModal').hidden = false;
 }
@@ -2582,7 +2584,10 @@ if ($('gistConnectBtn')) {
  $('gistConnectBtn').addEventListener('click', async () => {
   let rawTok = ($('gistTokenInput') ? $('gistTokenInput').value : '').trim();
   let rawId = ($('gistIdInput') ? $('gistIdInput').value : '').trim();
-  if (!rawTok) { msg('Enter a GitHub Token or Sync Key first'); return; }
+  if (!rawTok) {
+   if ($('gistStatusMsg')) { $('gistStatusMsg').style.color = '#ef4444'; $('gistStatusMsg').textContent = 'Enter a GitHub Token or Sync Key first.'; $('gistStatusMsg').hidden = false; }
+   msg('Enter a GitHub Token or Sync Key first'); return;
+  }
   if (rawTok.includes('|')) {
    const parts = rawTok.split('|');
    rawId = parts[0].trim();
@@ -2610,8 +2615,10 @@ if ($('gistConnectBtn')) {
    saveGistConfig(rawTok, rawId);
    refreshGistSettingsUI();
    await initSync();
+   if ($('gistStatusMsg')) { $('gistStatusMsg').style.color = '#10b981'; $('gistStatusMsg').textContent = '✓ Cloud Gist connected & synced!'; $('gistStatusMsg').hidden = false; }
    msg('✓ Cloud Gist connected & synced!');
   } catch (e) {
+   if ($('gistStatusMsg')) { $('gistStatusMsg').style.color = '#ef4444'; $('gistStatusMsg').textContent = 'Cloud connect error: ' + (e.message || 'Check token & gist scope'); $('gistStatusMsg').hidden = false; }
    msg('Cloud connect error: ' + (e.message || 'Check token & gist scope'));
   } finally {
    btn.disabled = false; btn.textContent = 'Save & Connect Cloud';
@@ -2623,7 +2630,11 @@ if ($('gistCopyBtn')) {
   const cfg = getGistConfig();
   if (!cfg) return;
   const syncKey = cfg.gistId + '|' + cfg.token;
-  try { await navigator.clipboard.writeText(syncKey); msg('✓ Sync Key copied — paste it into GitHub Token on your other device'); }
+  try {
+   await navigator.clipboard.writeText(syncKey);
+   if ($('gistStatusMsg')) { $('gistStatusMsg').style.color = '#10b981'; $('gistStatusMsg').textContent = '✓ Sync Key copied — paste it into the Token box on your other device.'; $('gistStatusMsg').hidden = false; }
+   msg('✓ Sync Key copied — paste it into GitHub Token on your other device');
+  }
   catch (e) { prompt('Copy your Sync Key for other devices:', syncKey); }
  });
 }
@@ -2632,6 +2643,7 @@ if ($('gistDisconnectBtn')) {
   clearGistConfig();
   refreshGistSettingsUI();
   updateSyncUI(serverApiAvailable === true ? 'online' : 'local');
+  if ($('gistStatusMsg')) { $('gistStatusMsg').style.color = 'var(--mu)'; $('gistStatusMsg').textContent = 'Cloud Gist disconnected.'; $('gistStatusMsg').hidden = false; }
   msg('Cloud Gist disconnected');
  });
 }
