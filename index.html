@@ -180,7 +180,8 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .otp input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;color:transparent;font-size:16px;padding:0;border:0;background:transparent;caret-color:transparent;cursor:text;z-index:3}
 .otp.bad{animation:sh .4s}.otp.bad i{border-color:#dc2626;background:rgba(220,38,38,.08);box-shadow:0 0 0 4px rgba(220,38,38,.15)}.otp.bad i .pdot{background:#dc2626}
 .otp.locked-out i{opacity:.45;border-color:#dc2626;cursor:not-allowed}
-.key-stage{position:relative;min-height:152px;margin:10px auto 6px;display:grid;place-items:center}
+.key-stage{position:relative;min-height:152px;margin:10px auto 6px;display:grid;place-items:center;transition:min-height .24s ease}
+#otp[hidden] + .key-stage{min-height:226px;margin-top:12px}
 #keyCutWrap,#padlockWrap,#unlockSeal{width:100%;transition:opacity .28s ease,transform .32s cubic-bezier(.2,.9,.3,1.15);animation:stageIn .28s ease both}
 #keyCutWrap svg,#padlockWrap svg,#unlockSeal svg.seal-svg{display:block;width:100%;max-width:316px;height:auto;margin:0 auto;overflow:visible}
 #padlockWrap svg{max-width:300px}
@@ -659,7 +660,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
    </svg>
   </div>
   <div id="padlockWrap" hidden>
-   <svg id="padlockSvg" viewBox="0 -66 320 212" aria-hidden="true">
+   <svg id="padlockSvg" viewBox="0 -72 320 218" aria-hidden="true">
     <defs>
      <radialGradient id="padFloorSh" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity=".34"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
      <linearGradient id="shackleMetal" x1="0" y1="0" x2="1" y2="1">
@@ -1833,16 +1834,23 @@ function buildPadlockVisual(pin,state){
  if(sg)sg.setAttribute('fill',state==='open'?'url(#goodShearGrad)':'url(#badShearGrad)');
  const s=String(pin||'');
  const badOffsets=[-7.5,6.5,-5.5,8],durs=['.26s','.32s','.28s','.34s'],dels=['.08s','.15s','.21s','.11s'];
- let tHtml='';
- for(let i=0;i<4;i++){
-  const x=KEY_X[i];
-  const off=state==='bad'?badOffsets[i]:0;
-  const driverBot=82+off,keyPinTop=84+off;
-  tHtml+=`<rect x="${x-8}" y="51" width="16" height="62" rx="4" fill="#090c12" stroke="#334155" stroke-width=".9"/>`;
-  tHtml+=`<path class="tspring" style="transform-origin:${x}px 52px;--pd:${durs[i]};--pdel:${dels[i]}" d="M${x-4.5} 52 C${x+5} 53,${x+5} 55,${x-4.5} 56 C${x+5} 57,${x+5} 59,${x-4.5} 60" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
-  tHtml+=`<g class="tumbler" style="--pd:${durs[i]};--pdel:${dels[i]}"><rect x="${x-5.5}" y="${driverBot-18}" width="11" height="18" rx="2" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><line x1="${x-5.5}" y1="${driverBot+1}" x2="${x+5.5}" y2="${driverBot+1}" stroke="#0f172a" stroke-width="1.6"/><rect x="${x-5.5}" y="${keyPinTop}" width="11" height="10" rx="1.5" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".7"/><polygon points="${x-5.5},${keyPinTop+10} ${x+5.5},${keyPinTop+10} ${x},${keyPinTop+17}" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".6"/></g>`;
+ if(state==='testing'||tumG.querySelectorAll('.tumbler').length!==4){
+  let tHtml='';
+  for(let i=0;i<4;i++){
+   const x=KEY_X[i],off=state==='bad'?badOffsets[i]:0,driverBot=82,keyPinTop=84;
+   tHtml+=`<rect x="${x-8}" y="51" width="16" height="62" rx="4" fill="#090c12" stroke="#334155" stroke-width=".9"/>`;
+   tHtml+=`<path class="tspring" style="--pd:${durs[i]};--pdel:${dels[i]};transform:scaleY(${off<0?.72:(off>0?1.2:1)})" d="M${x-4.5} 52 C${x+5} 53,${x+5} 55,${x-4.5} 56 C${x+5} 57,${x+5} 59,${x-4.5} 60" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
+   tHtml+=`<g class="tumbler" style="--pd:${durs[i]};--pdel:${dels[i]};transform:translateY(${off}px)"><rect x="${x-5.5}" y="${driverBot-18}" width="11" height="18" rx="2" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><line x1="${x-5.5}" y1="${driverBot+1}" x2="${x+5.5}" y2="${driverBot+1}" stroke="#0f172a" stroke-width="1.6"/><rect x="${x-5.5}" y="${keyPinTop}" width="11" height="10" rx="1.5" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".7"/><polygon points="${x-5.5},${keyPinTop+10} ${x+5.5},${keyPinTop+10} ${x},${keyPinTop+17}" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".6"/></g>`;
+  }
+  tumG.innerHTML=tHtml;
+ }else{
+  const tums=tumG.querySelectorAll('.tumbler'),sprs=tumG.querySelectorAll('.tspring');
+  for(let i=0;i<4;i++){
+   const off=state==='bad'?badOffsets[i]:0;
+   if(tums[i])tums[i].style.transform=`translateY(${off}px)`;
+   if(sprs[i])sprs[i].style.transform=`scaleY(${off<0?.72:(off>0?1.2:1)})`;
+  }
  }
- tumG.innerHTML=tHtml;
  if(!s){insG.innerHTML='';return}
  if(state==='testing'||!insG.innerHTML){
   insG.innerHTML=`<g><path d="${buildBladePath(s,88,22,47)}" fill="url(#padGoldGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="46" y="102.5" width="195" height="3.2" rx="1.6" fill="#5d3704" opacity=".55"/><rect x="243" y="84" width="6" height="30" rx="2" fill="url(#padGoldGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="79" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="119" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="301" cy="99" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="99" r="18" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1.3"/><circle cx="281" cy="99" r="8" fill="#1a1f2c" stroke="#9a640b" stroke-width="1.2"/></g>`;
@@ -1971,7 +1979,7 @@ async function tryUnlock(){
      } catch(e){}
     })();
    },860);
-  },460);
+  },560);
  }else{
   const res=recordFailedPinAttempt();
   buildPadlockVisual(entered,'bad');
