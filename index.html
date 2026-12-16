@@ -158,62 +158,55 @@ button.p{background:var(--ac)!important;border:0}
 .lc .ic{background:var(--ac)!important}
 .tab.on,.mark{background:var(--ac)!important}
 body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var(--ac) 18%,transparent),transparent 70%),radial-gradient(40% 40% at 80% 80%,color-mix(in srgb,var(--ac) 12%,transparent),transparent 70%)!important}
-/* ---- password page v5: exact video key-cut + brass tumbler padlock + 5-attempt lockout ---- */
-#lock{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:auto;background:radial-gradient(circle at 50% 18%,#f4f7ff 0%,#e7eeff 52%,#dbe4fc 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.lclk{display:none!important}
-.lc{position:relative;z-index:1;width:100%;max-width:390px;padding:28px 24px 24px;border-radius:30px;background:#ffffff!important;border:1px solid rgba(255,255,255,.95)!important;box-shadow:0 24px 60px rgba(30,58,138,.12),0 4px 16px rgba(15,23,42,.05)!important;text-align:center;color:#111827}
-.lc::before{display:none!important}
-.lc-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:999px;font-size:12px;font-weight:600;color:#374151;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(15,23,42,.05);margin-bottom:14px}
-.lc-pill svg{color:#111827;flex:none}
-.lc h2{margin:0 0 6px;font-size:25px;font-weight:800;letter-spacing:-.025em;color:#111827}
-.lc p{margin:0 0 18px;color:#6b7280;font-size:13.5px}
-.otp{position:relative;display:grid;grid-template-columns:repeat(4,58px);justify-content:center;gap:14px;margin:4px 0 4px}
-.otp i{position:relative;width:58px;height:70px;border-radius:16px;border:1.5px solid #e2e8f0;background:#f8fafc;display:grid;place-items:center;font-style:normal;transition:border-color .2s,box-shadow .25s,transform .22s,background .2s}
-.otp i .dig{font-size:24px;font-weight:700;color:#111827;font-variant-numeric:tabular-nums;line-height:1;opacity:0;transform:scale(.6);transition:opacity .16s,transform .2s cubic-bezier(.3,1.6,.5,1)}
-.otp i.on{border-color:#cbd5e1;background:#ffffff}
-.otp i.on .dig{opacity:1;transform:scale(1)}
-.otp i.cur{border-color:#818cf8;background:#ffffff;box-shadow:0 0 0 4px rgba(129,140,248,.16);transform:translateY(-2px)}
-.otp i.cur::before{content:"";position:absolute;width:2px;height:24px;background:#6366f1;animation:blink 1s steps(1) infinite}
+/* ---- password page v4: key-cutting + tumbler padlock + 5-attempt lockout ---- */
+.lc{position:relative;z-index:1;width:100%;max-width:380px;padding:24px 20px 20px;border-radius:26px;box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.35);background:color-mix(in srgb,var(--card) 96%,transparent);will-change:transform}
+.lc::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--ang),transparent 0 70%,var(--ac));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 9s linear infinite}
+.lc-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent);border:1px solid color-mix(in srgb,var(--ac) 26%,transparent);margin-bottom:10px}
+.lc h2{margin:0 0 4px;font-size:21px;font-weight:700;letter-spacing:-.01em;color:var(--tx)}
+.lc p{margin:0 0 14px;color:var(--mu);font-size:13px}
+.otp{position:relative;display:grid;grid-template-columns:repeat(4,56px);justify-content:center;gap:14px;margin:8px 0 4px}
+.otp[hidden]{display:none!important}
+.otp i{position:relative;width:56px;height:62px;border-radius:14px;border:1.5px solid var(--bd);background:color-mix(in srgb,var(--bg) 75%,transparent);display:grid;place-items:center;font-style:normal;transition:border-color .2s,box-shadow .25s,transform .22s,background .2s}
+.otp i .pdot{width:13px;height:13px;border-radius:50%;background:var(--tx);transform:scale(0);opacity:0;transition:transform .22s cubic-bezier(.3,1.7,.5,1),opacity .15s}
+.otp i.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,var(--card))}
+.otp i.on .pdot{transform:scale(1);opacity:1}
+.otp i.cur{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent);transform:translateY(-2px)}
+.otp i.cur::before{content:"";position:absolute;width:2px;height:22px;background:var(--ac);animation:blink 1s steps(1) infinite}
 .otp i.on.cur::before{display:none}
-.otp i .vline{position:absolute;top:calc(100% + 2px);left:50%;width:2px;height:30px;margin-left:-1px;border-left:1.5px dashed #cbd5e1;pointer-events:none;transition:border-color .2s,box-shadow .2s}
-.otp i.on .vline{border-left-color:#e2a83b}
-.otp i.cut .vline{border-left:2px solid #f59e0b;box-shadow:0 0 10px 2px rgba(245,158,11,.55)}
+.otp i .vline{position:absolute;top:calc(100% + 2px);left:50%;width:1.5px;height:18px;margin-left:-.75px;border-left:1.5px dashed color-mix(in srgb,var(--mu) 45%,transparent);pointer-events:none;transition:border-color .2s}
+.otp i.on .vline{border-left-color:color-mix(in srgb,#d99a26 75%,transparent)}
 @keyframes blink{50%{opacity:0}}
 .otp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;padding:0;border:0;background:transparent;caret-color:transparent;cursor:text;z-index:2}
-.otp.bad{animation:sh .4s}.otp.bad i{border-color:#f87171;background:#fef2f2;box-shadow:0 0 0 4px rgba(248,113,113,.15)}.otp.bad i .dig{color:#dc2626}
-.otp.locked-out i{opacity:.45;border-color:#ef4444;cursor:not-allowed}
-.key-stage{position:relative;min-height:104px;margin:22px auto 8px;display:grid;place-items:center}
+.otp.bad{animation:sh .4s}.otp.bad i{border-color:#dc2626;background:rgba(220,38,38,.08);box-shadow:0 0 0 4px rgba(220,38,38,.15)}.otp.bad i .pdot{background:#dc2626}
+.otp.locked-out i{opacity:.45;border-color:#dc2626;cursor:not-allowed}
+.key-stage{position:relative;min-height:132px;margin:12px auto 6px;display:grid;place-items:center}
 #keyCutWrap,#padlockWrap,#unlockSeal{width:100%;transition:opacity .28s ease,transform .32s cubic-bezier(.2,.9,.3,1.15)}
-#keyCutWrap svg,#padlockWrap svg,#unlockSeal svg.seal-key-svg{display:block;width:100%;max-width:316px;height:auto;margin:0 auto;overflow:visible}
+#keyCutWrap svg,#padlockWrap svg{display:block;width:100%;max-width:306px;height:auto;margin:0 auto;overflow:visible}
 #keyCutWrap[hidden],#padlockWrap[hidden],#unlockSeal[hidden]{display:none!important}
 .key-spark{opacity:0;transform-origin:center}
-.key-spark.pop{animation:sparkPop .48s ease-out forwards}
-@keyframes sparkPop{0%{opacity:1;transform:scale(.4)}45%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.6)}}
+.key-spark.pop{animation:sparkPop .45s ease-out forwards}
+@keyframes sparkPop{0%{opacity:1;transform:scale(.4)}50%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.5)}}
+#padKeyInsert{transition:transform .42s cubic-bezier(.2,.9,.3,1.1)}
 #padShackle{transition:transform .48s cubic-bezier(.3,1.5,.5,1)}
-#padlockWrap.open #padShackle{transform:translateY(-12px)}
+#padlockWrap.open #padShackle{transform:translateY(-11px)}
 .tumbler{transition:transform .32s cubic-bezier(.3,1.4,.5,1)}
-#padlockWrap.testing .tumbler{animation:pinBounce .36s ease-in-out infinite alternate}
+#padlockWrap.testing .tumbler{animation:pinBounce .38s ease-in-out infinite alternate}
 #padlockWrap.testing .tumbler:nth-of-type(2n){animation-delay:.12s}
 @keyframes pinBounce{0%{transform:translateY(-5px)}100%{transform:translateY(4px)}}
-#padChamberBg{transition:fill .25s ease}
-#padlockWrap.bad #padChamberBg{fill:#4c1d24}
 #shearLine{stroke:#94a3b8;stroke-dasharray:4 3;transition:stroke .25s}
-#padlockWrap.bad #shearLine{stroke:#f87171;stroke-dasharray:none;stroke-width:2}
-#padlockWrap.open #shearLine{stroke:#34d399;stroke-dasharray:none;stroke-width:2}
-#unlockSeal{position:relative;display:grid;place-items:center;padding:8px 0}
-.seal-overlay{position:relative;z-index:2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#4ade80,#16a34a);color:#fff;box-shadow:0 0 0 10px rgba(34,197,94,.18),0 12px 28px rgba(22,163,74,.38);animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
-.seal-key-bg{position:absolute;inset:0;display:grid;place-items:center;opacity:.92;pointer-events:none}
-.key-hint{font-size:13px;color:#6b7280;margin:4px 0 12px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:20px}
-.lc .err{color:#b91c1c;font-size:13px;font-weight:600;margin:0 0 10px;padding:4px 8px;background:transparent;border:none}
-.lc .err.lockout-active{padding:9px 12px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca}
+#padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2}
+#padlockWrap.open #shearLine{stroke:#10b981;stroke-dasharray:none;stroke-width:2}
+#unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px 0}
+.seal-badge{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#34d399,#059669);color:#fff;box-shadow:0 0 0 8px rgba(16,185,129,.18),0 10px 26px rgba(16,185,129,.4);animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
+.key-hint{font-size:12px;color:var(--mu);margin:2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
+.lc .err{color:#dc2626;font-size:12.5px;font-weight:600;margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.25)}
 .lockout-bar{height:4px;border-radius:99px;background:rgba(220,38,38,.18);overflow:hidden;margin:6px 0 2px}
 .lockout-bar i{display:block;height:100%;width:100%;background:#dc2626;transition:width 1s linear}
-.lc #pwGo{width:100%;height:50px;margin-top:4px;border:none;border-radius:999px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(180deg,#8b95ff 0%,#6c76f7 100%)!important;box-shadow:0 10px 24px rgba(99,102,241,.28);display:flex;align-items:center;justify-content:center;gap:8px;transition:all .25s ease}
-.lc #pwGo:disabled{background:#c8cffb!important;box-shadow:none;opacity:1;cursor:not-allowed;transform:none}
-.lc #pwGo.bad{background:linear-gradient(180deg,#ef4444 0%,#dc2626 100%)!important;box-shadow:0 10px 24px rgba(220,38,38,.28)}
-.lc #pwGo.ok{background:linear-gradient(180deg,#22c55e 0%,#16a34a 100%)!important;box-shadow:0 10px 24px rgba(22,163,74,.28)}
-.btn-spin{width:16px;height:16px;border:2.2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .75s linear infinite;display:inline-block}
-@media(max-width:420px){.lc{padding:24px 16px 20px;border-radius:26px}.otp{grid-template-columns:repeat(4,50px);gap:10px}.otp i{width:50px;height:62px}}
+.lc #pwGo{margin-top:8px;color:var(--acx)!important;transition:background .25s,transform .15s,box-shadow .25s}
+.lc #pwGo.bad{background:#dc2626!important;color:#fff!important}
+.lc #pwGo.ok{background:#10b981!important;color:#fff!important}
+.lc #pwGo:disabled{opacity:.72;color:var(--acx)!important;cursor:not-allowed;transform:none;box-shadow:none}
+@media(max-width:420px){.otp{grid-template-columns:repeat(4,48px);gap:10px}.otp i{width:48px;height:54px}}
 /* ---- live clock on every page ---- */
 body{padding-top:36px}
 #clk{position:fixed;top:0;left:0;right:0;z-index:101;display:flex;justify-content:space-between;align-items:center;gap:12px;height:calc(36px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 16px 0;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd);font-size:13px;color:var(--mu)}
@@ -251,8 +244,17 @@ body{padding-top:36px}
 .ldt{margin-top:8px;color:var(--mu);font-size:15px}
 .lbar{width:180px;height:3px;border-radius:3px;background:var(--bd);margin:12px auto 0;overflow:hidden}
 .lbar i{display:block;height:100%;width:0;background:var(--ac);border-radius:3px;transition:width .9s linear}
-/* ---- lock page overrides disabled so v5 light frosted card matches video ---- */
+/* ---- lock page: smoother, calmer, no flicker ---- */
 body.locked .home,body.locked .wrap{filter:none}
+#lock{overflow:hidden}
+.lc{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--card) 94%,transparent);will-change:transform}
+.lc::before{animation-duration:9s}
+.pt{display:none!important}
+.ring::before{animation-duration:3.4s}
+.otp i.cur::before{animation-duration:1.2s}
+.d.ch{animation-duration:.5s}
+@keyframes roll{from{transform:translateY(-30%);opacity:.2}}
+@media (max-height:620px){#lock{justify-content:flex-start;overflow-y:auto}.pt{display:none!important}}
 /* ---- clock v3: island + pop-over, analog face on lock page ---- */
 .isl{display:flex;align-items:center;gap:8px;padding:3px 14px 3px 8px;border:1px solid var(--bd);border-radius:999px;background:color-mix(in srgb,var(--card) 70%,transparent);cursor:pointer;user-select:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1),border-color .2s,box-shadow .2s}
 .isl:hover,.isl[aria-expanded=true]{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 14%,transparent)}
@@ -578,79 +580,68 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
 <div class="lclk"><svg class="face" id="face1" viewBox="0 0 200 200"></svg><div class="lt"><b id="lt"></b><small id="lap"></small></div><div class="ldt" id="ld"></div></div>
 <div class="lc" id="lockCard">
  <div style="opacity:0;position:absolute;top:-9999px;left:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none;" aria-hidden="true"><input type="text" tabindex="-1" autocomplete="username"><input type="password" tabindex="-1" autocomplete="current-password"></div>
- <div class="lc-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Two-step lock</span></div>
+ <div class="lc-pill">🔒 Security Unlock</div>
  <h2 id="lg">Enter your PIN</h2><p id="lp">Enter your 4-digit PIN to continue</p>
- <div class="otp" id="otp"><i><b class="dig"></b><span class="vline"></span></i><i><b class="dig"></b><span class="vline"></span></i><i><b class="dig"></b><span class="vline"></span></i><i><b class="dig"></b><span class="vline"></span></i><input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="4-digit PIN" readonly></div>
+ <div class="otp" id="otp"><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><i><span class="pdot"></span><span class="vline"></span></i><input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="4-digit PIN" readonly></div>
  <div class="key-stage" id="keyStage">
   <div id="keyCutWrap">
    <svg id="goldKeySvg" viewBox="0 0 320 74" aria-hidden="true">
     <defs>
      <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff8cc"/><stop offset="22%" stop-color="#f5c956"/><stop offset="52%" stop-color="#c98916"/><stop offset="82%" stop-color="#f0be43"/><stop offset="100%" stop-color="#a86e0c"/>
+      <stop offset="0%" stop-color="#fff4b8"/><stop offset="28%" stop-color="#eab342"/><stop offset="68%" stop-color="#c68617"/><stop offset="100%" stop-color="#f5d167"/>
      </linearGradient>
      <linearGradient id="goldBow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fff0a6"/><stop offset="45%" stop-color="#dba025"/><stop offset="100%" stop-color="#8b5908"/>
+      <stop offset="0%" stop-color="#ffe787"/><stop offset="50%" stop-color="#d5941e"/><stop offset="100%" stop-color="#8b5a09"/>
      </linearGradient>
-     <filter id="keySh" x="-10%" y="-20%" width="120%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#784b06" flood-opacity=".22"/></filter>
+     <filter id="keySh" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".22"/></filter>
     </defs>
     <g filter="url(#keySh)">
-     <path id="keyBladePath" d="M22 25 H248 V51 H22 Q16 51 16 44 V32 Q16 25 22 25 Z" fill="url(#goldGrad)" stroke="#9a640b" stroke-width="1.15"/>
-     <rect x="24" y="36" width="218" height="4.5" rx="2" fill="#8f5c0a" opacity=".42"/>
-     <rect x="241" y="21" width="5" height="34" rx="2" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1"/>
-     <rect x="247" y="20" width="7" height="36" rx="3" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.1"/>
-     <circle cx="282" cy="38" r="22" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.3"/>
-     <circle cx="282" cy="38" r="15" fill="none" stroke="#fff3b0" stroke-width="1" opacity=".6"/>
-     <circle cx="282" cy="38" r="8.5" fill="#ffffff" stroke="#9a640b" stroke-width="1.2"/>
-     <circle cx="282" cy="13" r="5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
-     <circle cx="282" cy="63" r="5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
-     <circle cx="307" cy="38" r="5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
+     <path id="keyBladePath" d="M22 25 H248 V51 H22 Q16 51 16 44 V32 Q16 25 22 25 Z" fill="url(#goldGrad)" stroke="#9a640b" stroke-width="1.2"/>
+     <rect x="24" y="36" width="218" height="4.5" rx="2" fill="#9b660d" opacity=".45"/>
+     <rect x="246" y="21" width="9" height="34" rx="4" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.2"/>
+     <circle cx="281" cy="38" r="21" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.4"/>
+     <circle cx="281" cy="38" r="9.5" fill="var(--card)" stroke="#9a640b" stroke-width="1.2"/>
+     <circle cx="281" cy="14" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
+     <circle cx="281" cy="62" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
+     <circle cx="305" cy="38" r="4.5" fill="url(#goldGrad)" stroke="#8b5a09" stroke-width="1"/>
     </g>
     <g id="keySparks"></g>
    </svg>
   </div>
   <div id="padlockWrap" hidden>
-   <svg id="padlockSvg" viewBox="0 0 320 156" aria-hidden="true">
+   <svg id="padlockSvg" viewBox="0 -14 320 156" aria-hidden="true">
     <defs>
      <linearGradient id="padBodyGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fbe287"/><stop offset="42%" stop-color="#d79725"/><stop offset="100%" stop-color="#9e660c"/>
+      <stop offset="0%" stop-color="#f9db7c"/><stop offset="45%" stop-color="#d49322"/><stop offset="100%" stop-color="#9e660c"/>
      </linearGradient>
-     <linearGradient id="padShackleGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#b47914"/><stop offset="35%" stop-color="#fde68a"/><stop offset="65%" stop-color="#d99a26"/><stop offset="100%" stop-color="#8b5a09"/>
+     <linearGradient id="padGoldGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b8"/><stop offset="30%" stop-color="#eab342"/><stop offset="70%" stop-color="#c68617"/><stop offset="100%" stop-color="#f5d167"/>
+     </linearGradient>
+     <linearGradient id="padGoldBow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe787"/><stop offset="50%" stop-color="#d5941e"/><stop offset="100%" stop-color="#8b5a09"/>
      </linearGradient>
      <linearGradient id="pinMetal" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#94a3b8"/><stop offset="48%" stop-color="#ffffff"/><stop offset="100%" stop-color="#64748b"/>
+      <stop offset="0%" stop-color="#94a3b8"/><stop offset="50%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/>
      </linearGradient>
     </defs>
     <g id="padShackle">
-     <path d="M90 48 V34 A62 62 0 0 1 214 34 V48" fill="none" stroke="url(#padShackleGrad)" stroke-width="15" stroke-linecap="round"/>
-     <path d="M94 46 V34 A58 58 0 0 1 210 34 V46" fill="none" stroke="#fff7c2" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+     <path d="M96 42 V28 A64 64 0 0 1 224 28 V42" fill="none" stroke="#94a3b8" stroke-width="13" stroke-linecap="round"/>
+     <path d="M96 42 V28 A64 64 0 0 1 224 28 V42" fill="none" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
     </g>
-    <rect x="30" y="42" width="244" height="106" rx="18" fill="url(#padBodyGrad)" stroke="#8b5a09" stroke-width="1.6"/>
-    <rect x="35" y="47" width="234" height="96" rx="14" fill="none" stroke="#fff2a6" stroke-width="1" opacity=".45"/>
-    <circle cx="44" cy="54" r="3" fill="#9a640b"/><circle cx="260" cy="54" r="3" fill="#9a640b"/>
-    <circle cx="44" cy="136" r="3" fill="#9a640b"/><circle cx="260" cy="136" r="3" fill="#9a640b"/>
-    <text x="152" y="139" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="3.5" fill="#7c4d07" opacity=".8">BILLPAY</text>
-    <rect x="44" y="54" width="216" height="75" rx="10" id="padChamberBg" fill="#272b33" stroke="#7c5008" stroke-width="1.2"/>
-    <line id="shearLine" x1="46" y1="93" x2="258" y2="93" stroke-width="1.5"/>
+    <rect x="34" y="38" width="234" height="94" rx="16" fill="url(#padBodyGrad)" stroke="#8b5a09" stroke-width="1.6"/>
+    <rect x="44" y="48" width="214" height="74" rx="10" fill="#1e222d" stroke="#7c5008" stroke-width="1.2"/>
+    <line id="shearLine" x1="46" y1="86" x2="256" y2="86" stroke-width="1.5"/>
     <g id="padTumblers"></g>
     <g id="padKeyInsert"></g>
    </svg>
   </div>
   <div id="unlockSeal" hidden>
-   <div class="seal-key-bg">
-    <svg class="seal-key-svg" viewBox="0 0 320 74" aria-hidden="true">
-     <path id="sealKeyPath" d="M22 25 H248 V51 H22 Q16 51 16 44 V32 Q16 25 22 25 Z" fill="url(#goldGrad)" stroke="#9a640b" stroke-width="1.15"/>
-     <rect x="247" y="20" width="7" height="36" rx="3" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.1"/>
-     <circle cx="282" cy="38" r="22" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.3"/>
-     <circle cx="282" cy="38" r="8.5" fill="#ffffff" stroke="#9a640b" stroke-width="1.2"/>
-    </svg>
-   </div>
-   <div class="seal-overlay"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+   <div class="seal-badge"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
   </div>
  </div>
  <div class="key-hint" id="keyHint">🔑 Every digit cuts your key</div>
  <div class="err" id="pwErr" hidden>Wrong PIN. Try again.<div class="lockout-bar" id="lockoutBar" hidden><i id="lockoutFill"></i></div></div>
- <button class="p" id="pwGo" type="button" disabled>Verify</button>
+ <button class="p" id="pwGo" type="button" disabled>Unlock</button>
 </div></div>
 <div class="home" id="home" inert>
  <div class="hero"><div class="kicker">Billing</div><h1>Create a bill</h1><p>Select a business to continue.</p></div>
@@ -1728,16 +1719,9 @@ function buildBladePath(pin,topY,h){
  return `M22 ${topY}${pts} H248 V${topY+h} H22 Q16 ${topY+h} 16 ${topY+h-7} V${topY+7} Q16 ${topY} 22 ${topY} Z`;
 }
 function triggerKeySpark(slotIdx){
- const g=$('keySparks');
- if(g&&slotIdx>=0&&slotIdx<KEY_X.length){
-  const cx=KEY_X[slotIdx],cy=26;
-  g.innerHTML=`<g class="key-spark pop" transform="translate(${cx},${cy})"><circle r="13" fill="#fde047" opacity=".55"/><path d="M0 -14 L2.4 -2.4 L14 0 L2.4 2.4 L0 14 L-2.4 2.4 L-14 0 L-2.4 -2.4 Z" fill="#fef08a"/></g>`;
- }
- const boxes=[...$('otp').querySelectorAll('i')];
- if(boxes[slotIdx]){
-  boxes[slotIdx].classList.add('cut');
-  setTimeout(()=>boxes[slotIdx]&&boxes[slotIdx].classList.remove('cut'),320);
- }
+ const g=$('keySparks');if(!g||slotIdx<0||slotIdx>=KEY_X.length)return;
+ const cx=KEY_X[slotIdx],cy=26;
+ g.innerHTML=`<g class="key-spark pop" transform="translate(${cx},${cy})"><circle r="11" fill="#fde047" opacity=".45"/><path d="M0 -13 L2.2 -2.2 L13 0 L2.2 2.2 L0 13 L-2.2 2.2 L-13 0 L-2.2 -2.2 Z" fill="#fef08a"/></g>`;
 }
 function buildPadlockVisual(pin,state){
  const tumG=$('padTumblers'),insG=$('padKeyInsert'),wrap=$('padlockWrap');
@@ -1750,35 +1734,30 @@ function buildPadlockVisual(pin,state){
  for(let i=0;i<4;i++){
   const x=KEY_X[i];
   const off=state==='bad'?badOffsets[i]:0;
-  const pinTop=69+off;
-  tHtml+=`<rect x="${x-8}" y="55" width="16" height="63" rx="4" fill="#181b22" stroke="#334155" stroke-width=".7"/>`;
-  if(s[i]!==undefined){
-   tHtml+=`<text x="${x}" y="65" text-anchor="middle" font-size="10.5" font-weight="700" fill="${state==='bad'?'#fca5a5':'#f1f5f9'}">${s[i]}</text>`;
-  }
-  tHtml+=`<path d="M${x-4} 67 L${x+4} 69.5 L${x-4} 72 L${x+4} 74.5 L${x-4} 77" fill="none" stroke="#cbd5e1" stroke-width="1.25"/>`;
-  tHtml+=`<g class="tumbler"><rect x="${x-4.5}" y="${pinTop+8}" width="9" height="17" rx="2.5" fill="url(#pinMetal)" stroke="#475569" stroke-width=".75"/><polygon points="${x-4.5},${pinTop+25} ${x+4.5},${pinTop+25} ${x},${pinTop+31}" fill="#e2e8f0"/></g>`;
+  const springY=50,pinTop=61+off;
+  tHtml+=`<rect x="${x-7}" y="50" width="14" height="58" rx="4" fill="#11141c" stroke="#334155" stroke-width=".8"/>`;
+  tHtml+=`<path d="M${x-4} ${springY} L${x+4} ${springY+3} L${x-4} ${springY+6} L${x+4} ${springY+9} L${x-4} ${springY+12}" fill="none" stroke="#cbd5e1" stroke-width="1.3"/>`;
+  tHtml+=`<g class="tumbler"><rect x="${x-5}" y="${pinTop}" width="10" height="24" rx="3" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><polygon points="${x-5},${pinTop+24} ${x+5},${pinTop+24} ${x},${pinTop+30}" fill="#e2e8f0"/></g>`;
  }
  tumG.innerHTML=tHtml;
- insG.innerHTML=`<g><path d="${buildBladePath(s,96,20)}" fill="url(#goldGrad)" stroke="#9a640b" stroke-width="1.1"/><rect x="247" y="92" width="7" height="28" rx="3" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1"/><circle cx="282" cy="106" r="18" fill="url(#goldBow)" stroke="#8b5a09" stroke-width="1.2"/><circle cx="282" cy="106" r="7" fill="#ffffff" stroke="#9a640b" stroke-width="1"/></g>`;
+ insG.innerHTML=`<g transform="translate(0,0)"><path d="${buildBladePath(s,90,20)}" fill="url(#padGoldGrad)" stroke="#9a640b" stroke-width="1.1"/><rect x="246" y="86" width="8" height="28" rx="3" fill="url(#padGoldBow)" stroke="#8b5a09" stroke-width="1"/><circle cx="279" cy="100" r="18" fill="url(#padGoldBow)" stroke="#8b5a09" stroke-width="1.2"/><circle cx="279" cy="100" r="7.5" fill="#1e222d" stroke="#9a640b" stroke-width="1"/></g>`;
 }
 function resetLockVisualState(){
  $('otp').hidden=false;
- $('otp').classList.remove('bad','locked-out');
  $('keyCutWrap').hidden=false;
  $('padlockWrap').hidden=true;
  $('padlockWrap').classList.remove('testing','bad','open');
  $('unlockSeal').hidden=true;
  $('lockCard').classList.remove('ok');
+ $('otp').classList.remove('bad');
  $('pwGo').className='p';
- $('pwGo').innerHTML='Verify';
- $('pwGo').onclick=()=>{enablePw();tryUnlock()};
+ $('pwGo').textContent='Unlock';
  $('keyHint').textContent='🔑 Every digit cuts your key';
  if($('keySparks'))$('keySparks').innerHTML='';
 }
 function setPwError(txt,showBar=false,pct=0){
  const e=$('pwErr'),b=$('lockoutBar'),f=$('lockoutFill');
  if(!e)return;
- e.classList.toggle('lockout-active',!!showBar);
  const txtNode=e.firstChild;
  if(txtNode&&txtNode.nodeType===3)txtNode.nodeValue=txt;
  else e.insertBefore(document.createTextNode(txt),e.firstChild);
@@ -1793,14 +1772,13 @@ function updateLockoutCountdownUI(){
   const sec=Math.ceil(st.remMs/1000);
   const mm=String(Math.floor(sec/60)).padStart(2,'0'),ss=String(sec%60).padStart(2,'0');
   p.value='';p.disabled=true;
-  otp.hidden=true;
-  otp.classList.add('locked-out');
+  otp.hidden=true;otp.classList.add('locked-out');
   lockRender();
   $('keyCutWrap').hidden=true;$('padlockWrap').hidden=false;buildPadlockVisual('','bad');$('unlockSeal').hidden=true;
   $('lg').textContent='Locked for 15 minutes';
   $('lp').textContent='Too many wrong PIN attempts (5/5).';
   $('keyHint').textContent='⏳ Security cooldown active';
-  setPwError('ⓘ Try again in '+mm+':'+ss+' ',true,(st.remMs/LOCKOUT_DURATION_MS)*100);
+  setPwError('Try again in '+mm+':'+ss+' ',true,(st.remMs/LOCKOUT_DURATION_MS)*100);
   btn.disabled=true;btn.className='p bad';btn.textContent='Locked ('+mm+':'+ss+')';
   if(!lockoutTimer){
    lockoutTimer=setInterval(()=>{
@@ -1811,7 +1789,7 @@ function updateLockoutCountdownUI(){
  }
  if(lockoutTimer){clearInterval(lockoutTimer);lockoutTimer=null}
  if(p.disabled){
-  p.disabled=false;
+  p.disabled=false;otp.hidden=false;otp.classList.remove('locked-out');
   resetLockVisualState();
   $('lg').textContent='Enter your PIN';
   $('lp').textContent='Enter your 4-digit PIN to continue';
@@ -1827,8 +1805,6 @@ function lockRender(){
  [...$('otp').querySelectorAll('i')].forEach((d,k)=>{
   d.classList.toggle('on',k<n);
   d.classList.toggle('cur',k===n&&n<4);
-  const dig=d.querySelector('.dig');
-  if(dig)dig.textContent=k<n?pin[k]:'';
  });
  const bp=$('keyBladePath');
  if(bp)bp.setAttribute('d',buildBladePath(pin,25,26));
@@ -1844,31 +1820,26 @@ async function tryUnlock(){
  const entered=p.value;
  if(!entered||entered.length<4)return;
  unlockBusy=true;
- $('otp').hidden=true;
- $('pwGo').disabled=true;$('pwGo').className='p';$('pwGo').innerHTML='<span class="btn-spin"></span> Verifying';
- $('keyCutWrap').hidden=true;$('padlockWrap').hidden=false;$('unlockSeal').hidden=true;
+ $('pwGo').disabled=true;$('pwGo').className='p';$('pwGo').textContent='Verifying…';
+ $('otp').hidden=true;$('keyCutWrap').hidden=true;$('padlockWrap').hidden=false;$('unlockSeal').hidden=true;
  buildPadlockVisual(entered,'testing');
  $('keyHint').textContent='The pins are testing your key…';
  $('pwErr').hidden=true;
  const[valid]=await Promise.all([
   verifyAndUnlock(entered),
-  new Promise(r=>setTimeout(r,560))
+  new Promise(r=>setTimeout(r,540))
  ]);
  if(valid){
   resetPinAttempts();
   buildPadlockVisual(entered,'open');
-  $('pwGo').className='p ok';$('pwGo').innerHTML='<span class="btn-spin"></span> Verifying';
+  $('pwGo').className='p ok';$('pwGo').textContent="✓ You're in";
+  $('lg').textContent="You're in";$('lp').textContent='Perfect fit · Unlocked securely';
+  $('keyHint').textContent='✓ Key matched';
   setTimeout(()=>{
-   const skp=$('sealKeyPath');
-   if(skp)skp.setAttribute('d',buildBladePath(entered,25,26));
    $('padlockWrap').hidden=true;$('unlockSeal').hidden=false;
-   $('lg').textContent="You're in";$('lp').textContent='This device is unlocked securely.';
-   $('keyHint').textContent='🔑 Perfect fit · Signed in securely';
-   $('pwGo').className='p ok';$('pwGo').disabled=false;$('pwGo').textContent='Continue →';
    burst($('unlockSeal'));
    c.classList.add('ok');p.blur();
-   const finishEnter=()=>{
-    if($('lock').hidden)return;
+   setTimeout(()=>{
     document.body.classList.remove('locked');
     $('lock').classList.add('out');
     setTimeout(()=>{$('lock').hidden=true;resetLockVisualState();unlockBusy=false},380);
@@ -1888,13 +1859,12 @@ async function tryUnlock(){
       renderDrafts();
      } catch(e){}
     })();
-   };
-   $('pwGo').onclick=finishEnter;
-   setTimeout(finishEnter,720);
-  },420);
+   },520);
+  },360);
  }else{
   const res=recordFailedPinAttempt();
   buildPadlockVisual(entered,'bad');
+  $('otp').classList.add('bad');
   $('lg').textContent="That key didn't fit";
   $('lp').textContent='Check the PIN and cut a new key.';
   $('pwGo').className='p bad';$('pwGo').textContent="✕ Didn't fit";
@@ -1903,22 +1873,21 @@ async function tryUnlock(){
    setTimeout(()=>{
     unlockBusy=false;p.value='';prevPinLen=0;
     updateLockoutCountdownUI();
-   },750);
+   },700);
   }else{
-   setPwError(`ⓘ Wrong code · ${res.remaining} attempt${res.remaining===1?'':'s'} left `,false);
+   setPwError(`Wrong PIN · ${res.remaining} attempt${res.remaining===1?'':'s'} left `,false);
    setTimeout(()=>{
-    $('keyCutWrap').hidden=false;$('padlockWrap').hidden=true;$('padlockWrap').classList.remove('bad');
-    $('otp').hidden=false;$('otp').classList.add('bad');
-    $('pwGo').className='p';$('pwGo').textContent='Verify';
+    p.value='';prevPinLen=0;
+    $('otp').hidden=false;$('keyCutWrap').hidden=false;$('padlockWrap').hidden=true;$('padlockWrap').classList.remove('bad');
+    $('otp').classList.remove('bad');
+    $('lg').textContent='Enter your PIN';
+    $('lp').textContent='Enter your 4-digit PIN to continue';
+    $('pwGo').className='p';$('pwGo').textContent='Unlock';
     $('keyHint').textContent='🔑 Every digit cuts your key';
-    setTimeout(()=>{
-     p.value='';prevPinLen=0;
-     $('otp').classList.remove('bad');
-     unlockBusy=false;
-     lockRender();
-     p.focus();
-    },420);
-   },760);
+    unlockBusy=false;
+    lockRender();
+    p.focus();
+   },900);
   }
  }
 }
