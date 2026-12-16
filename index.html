@@ -181,17 +181,21 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .otp.locked-out i{opacity:.45;border-color:#dc2626;cursor:not-allowed}
 .key-stage{position:relative;min-height:152px;margin:10px auto 6px;display:grid;place-items:center}
 #keyCutWrap,#padlockWrap,#unlockSeal{width:100%;transition:opacity .28s ease,transform .32s cubic-bezier(.2,.9,.3,1.15)}
-#keyCutWrap svg,#padlockWrap svg,#unlockSeal svg.seal-svg{display:block;width:100%;max-width:318px;height:auto;margin:0 auto;overflow:visible}
+#keyCutWrap svg,#padlockWrap svg,#unlockSeal svg.seal-svg{display:block;width:100%;max-width:316px;height:auto;margin:0 auto;overflow:visible}
+#padlockWrap svg{max-width:300px}
 #keyCutWrap[hidden],#padlockWrap[hidden],#unlockSeal[hidden]{display:none!important}
 .key-spark{opacity:0;transform-origin:center}
 .key-spark.pop{animation:sparkPop .48s ease-out forwards}
 @keyframes sparkPop{0%{opacity:1;transform:translateY(-6px) scale(.65)}45%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(2px) scale(1.35)}}
-#padKeyInsert{will-change:transform}
-#padShackle{transition:transform .48s cubic-bezier(.3,1.5,.5,1)}
-#padlockWrap{animation:calPop .34s cubic-bezier(.2,.9,.3,1.15) both}
-#padlockWrap.open #padShackle{transform:translateY(-13px)}
+#padKeyInsert{transform-origin:center;animation:keySlideIn .42s cubic-bezier(.2,.9,.3,1.05) both}
+@keyframes keySlideIn{from{transform:translateX(38px);opacity:.65}to{transform:translateX(0);opacity:1}}
+#padShackle{transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+#padlockWrap.open #padShackle{transform:translateY(-12px)}
 #padlockWrap.bad{animation:sh .42s}
-.tumbler,#padTumblers path{will-change:transform}
+.tumbler{transition:transform .34s cubic-bezier(.3,1.4,.5,1)}
+#padlockWrap.testing .tumbler{animation:pinBounce .34s ease-in-out infinite alternate}
+#padlockWrap.testing .tumbler:nth-of-type(2n){animation-delay:.11s}
+@keyframes pinBounce{0%{transform:translateY(-5.5px)}100%{transform:translateY(4.5px)}}
 #shearLine{stroke:#94a3b8;stroke-dasharray:4 3;transition:stroke .25s,opacity .25s}
 #shearGlow{opacity:0;transition:opacity .28s}
 #padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2.2}
@@ -200,7 +204,6 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 #padlockWrap.open #shearGlow{opacity:1}
 #unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0}
 .seal-pop{transform-origin:160px 58px;animation:pop .52s cubic-bezier(.2,1.45,.4,1) both}
-.btn-spin{display:inline-block;width:15px;height:15px;border:2.2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:7px}
 .key-hint{font-size:12px;color:var(--mu);margin:2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
 .lc .err{color:#dc2626;font-size:12.5px;font-weight:600;margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.25)}
 .lockout-bar{height:4px;border-radius:99px;background:rgba(220,38,38,.18);overflow:hidden;margin:6px 0 2px}
@@ -208,7 +211,7 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .lc #pwGo{margin-top:8px;color:var(--acx)!important;transition:background .25s,transform .15s,box-shadow .25s}
 .lc #pwGo.bad{background:#dc2626!important;color:#fff!important}
 .lc #pwGo.ok{background:#10b981!important;color:#fff!important}
-.lc #pwGo:disabled{opacity:.72;color:var(--acx)!important;cursor:not-allowed;transform:none;box-shadow:none}
+.lc #pwGo:disabled{opacity:.88;color:var(--acx)!important;cursor:not-allowed;transform:none;box-shadow:none}
 @media(max-width:420px){.otp{grid-template-columns:repeat(4,48px);gap:10px}.otp i{width:48px;height:54px}}
 /* ---- live clock on every page ---- */
 body{padding-top:36px}
@@ -625,7 +628,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
    </svg>
   </div>
   <div id="padlockWrap" hidden>
-   <svg id="padlockSvg" viewBox="0 -16 320 162" aria-hidden="true">
+   <svg id="padlockSvg" viewBox="0 -56 320 202" aria-hidden="true">
     <defs>
      <radialGradient id="padFloorSh" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity=".34"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
      <linearGradient id="shackleMetal" x1="0" y1="0" x2="1" y2="1">
@@ -1765,61 +1768,22 @@ function recordFailedPinAttempt(){
 }
 function resetPinAttempts(){saveLockGuard(0,0)}
 const KEY_X=[64,114,164,214];
-let curDepths=[0,0,0,0],cutRaf=null,pinTestRaf=null;
 function cutDepth(d){return 5+((Number(d)*7+3)%10)*1.3}
-function buildBladePathFromDepths(depths,topY,h){
- let pts='';
- for(let i=0;i<4;i++){
-  const dp=depths[i]||0;
-  if(dp>0.15){
-   const x=KEY_X[i];
-   pts+=` L${x-9} ${topY} L${x} ${(topY+dp).toFixed(1)} L${x+9} ${topY}`;
-  }
+function buildBladePath(pin,topY,h,leftX=22){
+ let pts='';const s=String(pin||'');
+ for(let i=0;i<s.length&&i<4;i++){
+  const x=KEY_X[i],dp=cutDepth(s[i]);
+  pts+=` L${x-9} ${topY} L${x} ${(topY+dp).toFixed(1)} L${x+9} ${topY}`;
  }
- return `M22 ${topY}${pts} H248 V${topY+h} H22 Q15 ${topY+h} 15 ${topY+h-8} V${topY+8} Q15 ${topY} 22 ${topY} Z`;
-}
-function buildBladePath(pin,topY,h){
- const s=String(pin||''),ds=[0,0,0,0];
- for(let i=0;i<s.length&&i<4;i++)ds[i]=cutDepth(s[i]);
- return buildBladePathFromDepths(ds,topY,h);
-}
-function animateKeyCuts(pin){
- if(cutRaf)cancelAnimationFrame(cutRaf);
- const s=String(pin||''),target=[0,0,0,0];
- for(let i=0;i<s.length&&i<4;i++)target[i]=cutDepth(s[i]);
- const start=[...curDepths],t0=performance.now(),dur=RMq?0:160;
- function step(now){
-  const p=dur?Math.min(1,(now-t0)/dur):1;
-  const e=1-Math.pow(1-p,3);
-  for(let i=0;i<4;i++)curDepths[i]=start[i]+(target[i]-start[i])*e;
-  const bp=$('keyBladePath');
-  if(bp)bp.setAttribute('d',buildBladePathFromDepths(curDepths,25,28));
-  if(p<1)cutRaf=requestAnimationFrame(step);
-  else cutRaf=null;
- }
- cutRaf=requestAnimationFrame(step);
+ const rTip=Math.max(6,leftX-7);
+ return `M${leftX} ${topY}${pts} H248 V${topY+h} H${leftX} Q${rTip} ${topY+h} ${rTip} ${topY+h-8} V${topY+8} Q${rTip} ${topY} ${leftX} ${topY} Z`;
 }
 function triggerKeySpark(slotIdx){
  const g=$('keySparks');if(!g||slotIdx<0||slotIdx>=KEY_X.length)return;
  const cx=KEY_X[slotIdx],cy=26;
  g.innerHTML=`<g class="key-spark pop"><rect x="${cx-2}" y="-14" width="4" height="40" rx="2" fill="url(#laserBeam)"/><circle cx="${cx}" cy="${cy}" r="14" fill="url(#sparkFlare)"/><path transform="translate(${cx},${cy})" d="M0 -11 L1.8 -1.8 L11 0 L1.8 1.8 L0 11 L-1.8 1.8 L-11 0 L-1.8 -1.8 Z" fill="#ffffff"/></g>`;
 }
-function springPathAt(x,topY,pinTop){
- const h=Math.max(4,pinTop-topY),s1=topY+h*0.25,s2=topY+h*0.5,s3=topY+h*0.75;
- return `M${x-4.5} ${topY} C${x+5} ${s1-1},${x+5} ${s1+1},${x-4.5} ${s2} C${x+5} ${s2+1},${x+5} ${s3},${x-4.5} ${pinTop}`;
-}
-function updatePinPhysics(offsets,keyShiftX){
- for(let i=0;i<4;i++){
-  const x=KEY_X[i],off=offsets[i]||0,pinTop=58+off;
-  const sp=$('sp'+i),tm=$('tm'+i);
-  if(sp)sp.setAttribute('d',springPathAt(x,52,pinTop));
-  if(tm)tm.setAttribute('transform',`translate(0,${off.toFixed(2)})`);
- }
- const ki=$('padKeyInsert');
- if(ki)ki.setAttribute('transform',`translate(${(keyShiftX||0).toFixed(2)},0)`);
-}
 function buildPadlockVisual(pin,state){
- if(pinTestRaf){cancelAnimationFrame(pinTestRaf);pinTestRaf=null}
  const tumG=$('padTumblers'),insG=$('padKeyInsert'),wrap=$('padlockWrap'),sg=$('shearGlow');
  if(!tumG||!insG||!wrap)return;
  wrap.classList.remove('testing','bad','open');
@@ -1829,45 +1793,15 @@ function buildPadlockVisual(pin,state){
  const badOffsets=[-7.5,6.5,-5.5,8];
  let tHtml='';
  for(let i=0;i<4;i++){
-  const x=KEY_X[i],pinTop=58;
+  const x=KEY_X[i];
+  const off=state==='bad'?badOffsets[i]:0;
+  const pinTop=58+off;
   tHtml+=`<rect x="${x-8}" y="51" width="16" height="62" rx="4" fill="#090c12" stroke="#334155" stroke-width=".9"/>`;
-  tHtml+=`<path id="sp${i}" d="${springPathAt(x,52,pinTop)}" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
-  tHtml+=`<g id="tm${i}" class="tumbler"><rect x="${x-5.5}" y="${pinTop}" width="11" height="23" rx="2.5" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><rect x="${x-5.5}" y="${pinTop+22}" width="11" height="1.5" fill="#1e293b"/><polygon points="${x-5.5},${pinTop+24} ${x+5.5},${pinTop+24} ${x},${pinTop+31}" fill="url(#pinMetal)" stroke="#475569" stroke-width=".6"/></g>`;
+  tHtml+=`<path d="M${x-4.5} 52 C${x+5} 53,${x+5} 55,${x-4.5} 56 C${x+5} 57,${x+5} 59,${x-4.5} 60" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
+  tHtml+=`<g class="tumbler"><rect x="${x-5.5}" y="${pinTop}" width="11" height="23" rx="2.5" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><rect x="${x-5.5}" y="${pinTop+22}" width="11" height="1.5" fill="#1e293b"/><polygon points="${x-5.5},${pinTop+24} ${x+5.5},${pinTop+24} ${x},${pinTop+31}" fill="url(#pinMetal)" stroke="#475569" stroke-width=".6"/></g>`;
  }
  tumG.innerHTML=tHtml;
- insG.innerHTML=`<g><path d="${buildBladePath(s,88,22)}" fill="url(#padGoldGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="23" y="97" width="218" height="4.5" rx="2" fill="#5d3704" opacity=".55"/><rect x="243" y="84" width="6" height="30" rx="2" fill="url(#padGoldGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="79" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="119" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="301" cy="99" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="99" r="18" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1.3"/><circle cx="281" cy="99" r="8" fill="#1a1f2c" stroke="#9a640b" stroke-width="1.2"/></g>`;
- if(state==='testing'&&!RMq){
-  const t0=performance.now();
-  (function loop(now){
-   const el=now-t0;
-   const slideP=Math.min(1,el/420);
-   const keyX=(1-Math.pow(1-slideP,3))*95;
-   const offs=[0,0,0,0];
-   for(let i=0;i<4;i++){
-    const phase=Math.max(0,(el-i*75)/1000);
-    const amp=Math.max(1.2,7.5-el/160);
-    offs[i]=-Math.abs(Math.sin(phase*11))*amp;
-   }
-   updatePinPhysics(offs,keyX);
-   pinTestRaf=requestAnimationFrame(loop);
-  })(t0);
- }else if(state==='bad'){
-  updatePinPhysics(badOffsets,0);
- }else{
-  updatePinPhysics([0,0,0,0],0);
- }
-}
-function burstLockConfetti(el){
- if(RMq||!el)return;
- const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
- const cols=['#10b981','#eab308','#4f46e5','#f43f5e','#38bdf8'];
- for(let i=0;i<24;i++){
-  const s=document.createElement('i'),a=Math.random()*6.283,d=65+Math.random()*95;
-  s.className='cf';
-  s.style.cssText='left:'+cx+'px;top:'+cy+'px;background:'+cols[i%cols.length]+';--dx:'+Math.cos(a)*d+'px;--dy:'+(Math.sin(a)*d-35)+'px;--rt:'+(Math.random()*540-270)+'deg';
-  document.body.appendChild(s);
-  setTimeout(()=>s.remove(),920);
- }
+ insG.innerHTML=`<g><path d="${buildBladePath(s,88,22,47)}" fill="url(#padGoldGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="46" y="97" width="195" height="4.5" rx="2" fill="#5d3704" opacity=".55"/><rect x="243" y="84" width="6" height="30" rx="2" fill="url(#padGoldGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="79" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="119" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="301" cy="99" r="5" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="99" r="18" fill="url(#padGoldBow)" stroke="#744605" stroke-width="1.3"/><circle cx="281" cy="99" r="8" fill="#1a1f2c" stroke="#9a640b" stroke-width="1.2"/></g>`;
 }
 function resetLockVisualState(){
  $('otp').hidden=false;
@@ -1933,7 +1867,8 @@ function lockRender(){
   d.classList.toggle('on',k<n);
   d.classList.toggle('cur',k===n&&n<4);
  });
- animateKeyCuts(pin);
+ const bp=$('keyBladePath');
+ if(bp)bp.setAttribute('d',buildBladePath(pin,25,28));
  if(n>prevPinLen&&n>0)triggerKeySpark(n-1);
  prevPinLen=n;
  const btn=$('pwGo');
@@ -1946,14 +1881,14 @@ async function tryUnlock(){
  const entered=p.value;
  if(!entered||entered.length<4)return;
  unlockBusy=true;
- $('pwGo').disabled=true;$('pwGo').className='p';$('pwGo').innerHTML='<span class="btn-spin"></span>Verifying…';
+ $('pwGo').disabled=true;$('pwGo').className='p';$('pwGo').textContent='Verifying…';
  $('otp').hidden=true;$('keyCutWrap').hidden=true;$('padlockWrap').hidden=false;$('unlockSeal').hidden=true;
  buildPadlockVisual(entered,'testing');
  $('keyHint').textContent='The pins are testing your key…';
  $('pwErr').hidden=true;
  const[valid]=await Promise.all([
   verifyAndUnlock(entered),
-  new Promise(r=>setTimeout(r,820))
+  new Promise(r=>setTimeout(r,540))
  ]);
  if(valid){
   resetPinAttempts();
@@ -1965,7 +1900,7 @@ async function tryUnlock(){
    const sk=$('sealKeyBg');
    if(sk)sk.innerHTML=`<path d="${buildBladePath(entered,48,24)}" fill="url(#sealKeyGrad)" stroke="#7a4c06" stroke-width="1.2"/><rect x="243" y="45" width="6" height="30" rx="2" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1"/><circle cx="281" cy="60" r="19" fill="url(#sealKeyGrad)" stroke="#744605" stroke-width="1.2"/><circle cx="281" cy="60" r="8" fill="var(--card)" stroke="#9a640b" stroke-width="1.2"/>`;
    $('padlockWrap').hidden=true;$('unlockSeal').hidden=false;
-   burstLockConfetti($('unlockSeal'));
+   burst($('unlockSeal'));
    c.classList.add('ok');p.blur();
    setTimeout(()=>{
     document.body.classList.remove('locked');
@@ -1987,8 +1922,8 @@ async function tryUnlock(){
       renderDrafts();
      } catch(e){}
     })();
-   },650);
-  },420);
+   },520);
+  },360);
  }else{
   const res=recordFailedPinAttempt();
   buildPadlockVisual(entered,'bad');
@@ -2001,7 +1936,7 @@ async function tryUnlock(){
    setTimeout(()=>{
     unlockBusy=false;p.value='';prevPinLen=0;
     updateLockoutCountdownUI();
-   },800);
+   },700);
   }else{
    setPwError(`Wrong PIN · ${res.remaining} attempt${res.remaining===1?'':'s'} left `,false);
    setTimeout(()=>{
@@ -2015,7 +1950,7 @@ async function tryUnlock(){
     unlockBusy=false;
     lockRender();
     p.focus();
-   },950);
+   },900);
   }
  }
 }
