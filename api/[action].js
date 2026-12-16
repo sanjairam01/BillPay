@@ -8,11 +8,27 @@
 const REDIS_KEY = 'billspay:db:v1';
 const GIST_FILENAME = 'billpay-db.json';
 
+function findPrefixedPair(urlSuffix, tokenSuffix) {
+  for (const k of Object.keys(process.env)) {
+    if (k.endsWith(urlSuffix) && process.env[k]) {
+      const prefix = k.slice(0, k.length - urlSuffix.length);
+      const tok = process.env[prefix + tokenSuffix];
+      if (tok) return { url: process.env[k], token: tok };
+    }
+  }
+  return null;
+}
+
 function getStorageBackend() {
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
-  if (redisUrl && redisToken) {
-    return { type: 'redis', url: redisUrl.replace(/\/+$/, ''), token: redisToken };
+  const directUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const directTok = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  if (directUrl && directTok) {
+    return { type: 'redis', url: directUrl.replace(/\/+$/, ''), token: directTok };
+  }
+  const prefixed = findPrefixedPair('_UPSTASH_REDIS_REST_URL', '_UPSTASH_REDIS_REST_TOKEN')
+    || findPrefixedPair('_KV_REST_API_URL', '_KV_REST_API_TOKEN');
+  if (prefixed) {
+    return { type: 'redis', url: prefixed.url.replace(/\/+$/, ''), token: prefixed.token };
   }
   const ghToken = process.env.GITHUB_TOKEN || '';
   const ghGistId = process.env.GITHUB_GIST_ID || '';
