@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bill Generator</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#f4f5f9;--card:#fff;--tx:#10131a;--mu:#667085;--bd:#e1e4ea;--ac:#4f46e5;--acx:#fff;--sh:0 1px 2px rgba(16,19,26,.06),0 8px 24px rgba(16,19,26,.06)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -11,7 +11,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0d0f14;--card:#171a21;--tx:#e8eaf0;--mu:#9aa3b2;--bd:#2c313c;--ac:#818cf8;--acx:#0d0f14;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-[hidden]{display:none!important}
+[hidden]{display:none!important}[hidden] *,[hidden]::before,[hidden]::after{animation:none!important}
 .home{max-width:980px;margin:0 auto;padding:48px 18px}
 .hero{margin-bottom:28px}.kicker{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
 .home h1{font-size:32px;line-height:1.15;margin:6px 0 6px}.home p{color:var(--mu);margin:0}
@@ -57,7 +57,8 @@ details{margin-top:6px}summary{cursor:pointer;font-weight:600;font-size:14px}
 .scroll{overflow-x:auto;padding:2px 4px 24px}
 #bill{box-shadow:var(--sh)}
 body.locked .home,body.locked .wrap{filter:blur(14px);pointer-events:none;user-select:none}
-#lock{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#lock{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media(max-width:900px){#lock,#cal,#settingsModal,#confirmPinModal,#clk{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--bg) 94%,transparent)}}
 .lc{width:100%;max-width:340px;background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:26px;box-shadow:var(--sh);text-align:center}
 .lc .ic{width:48px;height:48px;margin:0 auto 12px;border-radius:14px;display:grid;place-items:center;background:var(--ac);color:var(--acx);font-size:22px}
 .lc h2{margin:0 0 4px;font-size:20px}.lc p{margin:0 0 16px;color:var(--mu);font-size:14px}
@@ -89,7 +90,8 @@ body::before{display:none!important}
 .home.enter .hero{animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards}
 .home.enter .bc{animation:rise .65s cubic-bezier(.2,.7,.2,1) backwards}
 .home.enter .bc:nth-child(1){animation-delay:.1s}.home.enter .bc:nth-child(2){animation-delay:.2s}.home.enter .bc:nth-child(3){animation-delay:.3s}
-.bc{position:relative;overflow:hidden;will-change:transform;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .25s}
+.bc{position:relative;overflow:hidden;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .25s}
+@media(hover:none){.bc{transform:none!important}.bc::before{display:none!important}}
 .bc:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-5px);box-shadow:0 18px 40px color-mix(in srgb,var(--a) 28%,transparent)}
 .bc::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(280px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--a) 24%,transparent),transparent 62%)}
 .bc:hover::before{opacity:1}
@@ -97,7 +99,7 @@ body::before{display:none!important}
 .bc .go{margin-top:14px;font-weight:700;font-size:13px;color:var(--ac)}.bc .go i{display:inline-block;font-style:normal;transition:transform .25s}.bc:hover .go i{transform:translateX(6px)}
 .wrap.enter .panel{animation:slideL .55s cubic-bezier(.2,.7,.2,1) backwards}
 .wrap.enter .scroll{animation:slideR .6s .1s cubic-bezier(.2,.7,.2,1) backwards}
-.panel{background:color-mix(in srgb,var(--card) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.panel{background:color-mix(in srgb,var(--card) 96%,transparent)}
 .home,.wrap{transition:filter .5s}
 .item,.dr{animation:rise .35s ease backwards}
 .sub:not([hidden]){animation:drop .25s ease}
@@ -159,8 +161,8 @@ button.p{background:var(--ac)!important;border:0}
 .tab.on,.mark{background:var(--ac)!important}
 body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var(--ac) 18%,transparent),transparent 70%),radial-gradient(40% 40% at 80% 80%,color-mix(in srgb,var(--ac) 12%,transparent),transparent 70%)!important}
 /* ---- password page v4: key-cutting + tumbler padlock + 5-attempt lockout ---- */
-.lc{position:relative;z-index:1;width:100%;max-width:380px;padding:24px 20px 20px;border-radius:26px;box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.35);background:color-mix(in srgb,var(--card) 96%,transparent);will-change:transform}
-.lc::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--ang),transparent 0 70%,var(--ac));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 9s linear infinite}
+.lc{position:relative;z-index:1;width:100%;max-width:380px;padding:24px 20px 20px;border-radius:26px;box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.35);background:color-mix(in srgb,var(--card) 96%,transparent)}
+.lc::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 52%,transparent),transparent 45%,color-mix(in srgb,var(--ac) 28%,transparent));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .lc-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent);border:1px solid color-mix(in srgb,var(--ac) 26%,transparent);margin-bottom:10px}
 .lc h2{margin:0 0 4px;font-size:21px;font-weight:700;letter-spacing:-.01em;color:var(--tx)}
 .lc p{margin:0 0 14px;color:var(--mu);font-size:13px}
@@ -285,8 +287,8 @@ body{padding-top:36px}
 /* ---- lock page: smoother, calmer, no flicker ---- */
 body.locked .home,body.locked .wrap{filter:none}
 #lock{overflow-x:hidden;overflow-y:auto;padding:max(20px,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px))}
-.lc{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--card) 94%,transparent);will-change:transform}
-.lc::before{animation-duration:9s}
+.lc{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--card) 96%,transparent)}
+.lc::before{animation:none!important}
 .pt{display:none!important}
 .ring::before{animation-duration:3.4s}
 .otp i.cur::before{animation-duration:1.2s}
@@ -804,30 +806,23 @@ import {
   SUPPORTED_RETENTION_OPTIONS 
 } from "./data-expiration.js";
 
-import { 
-  saveBill, 
-  getBills, 
-  deleteBill, 
-  saveDraft, 
-  getDrafts, 
-  deleteDraft, 
-  saveBusinessDetails, 
-  getBusinessDetails, 
-  saveSettings, 
-  getSettings, 
-  resetCloudCounters, 
-  resetAllCloudData, 
-  sweepExpiredRecords 
-} from "./database.js";
-
-import { 
-  getCurrentUser, 
-  loginUser, 
-  registerUser, 
-  logoutUser, 
-  onAuthChange,
-  ensureAuthenticatedSession 
-} from "./authentication.js";
+let _dbMod = null, _authMod = null;
+async function dbMod() { return _dbMod || (_dbMod = await import('./database.js')); }
+async function authMod() { return _authMod || (_authMod = await import('./authentication.js')); }
+const saveBill = async (...a) => (await dbMod()).saveBill(...a);
+const getBills = async (...a) => (await dbMod()).getBills(...a);
+const deleteBill = async (...a) => (await dbMod()).deleteBill(...a);
+const saveDraft = async (...a) => (await dbMod()).saveDraft(...a);
+const getDrafts = async (...a) => (await dbMod()).getDrafts(...a);
+const deleteDraft = async (...a) => (await dbMod()).deleteDraft(...a);
+const saveBusinessDetails = async (...a) => (await dbMod()).saveBusinessDetails(...a);
+const getBusinessDetails = async (...a) => (await dbMod()).getBusinessDetails(...a);
+const saveSettings = async (...a) => (await dbMod()).saveSettings(...a);
+const getSettings = async (...a) => (await dbMod()).getSettings(...a);
+const resetCloudCounters = async (...a) => (await dbMod()).resetCloudCounters(...a);
+const resetAllCloudData = async (...a) => (await dbMod()).resetAllCloudData(...a);
+const sweepExpiredRecords = async (...a) => (await dbMod()).sweepExpiredRecords(...a);
+const ensureAuthenticatedSession = async (...a) => (await authMod()).ensureAuthenticatedSession(...a);
 
 import { getFirebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
@@ -921,11 +916,32 @@ function runLocalCleanup() {
   getDr();
 }
 
+let serverApiAvailable = null;
+const isLocalServerOrigin = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /^(\d{1,3}\.){3}\d{1,3}$/.test(location.hostname);
+
 async function apiFetch(endpoint, opts = {}) {
+  if (serverApiAvailable === false) throw new Error('Server API unavailable');
+  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ac ? setTimeout(() => ac.abort(), 2200) : null;
+  const reqOpts = ac && !opts.signal ? { ...opts, signal: ac.signal } : opts;
   try {
-    const res = await fetch(endpoint, opts);
-    if (res.ok) return res;
-  } catch (e) {}
+    const res = await fetch(endpoint, reqOpts);
+    if (res.ok) {
+      serverApiAvailable = true;
+      return res;
+    }
+    if ((res.status === 404 || res.status === 405) && !isLocalServerOrigin) {
+      serverApiAvailable = false;
+      throw new Error('Server API unavailable');
+    }
+  } catch (e) {
+    if (!isLocalServerOrigin) {
+      serverApiAvailable = false;
+      throw new Error('Server API unavailable');
+    }
+  } finally {
+    if (tm) clearTimeout(tm);
+  }
   if (location.protocol === 'file:' || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port !== '3000')) {
     return fetch('http://127.0.0.1:3000' + endpoint, opts);
   }
@@ -982,95 +998,100 @@ async function initSync() {
   let serverOk = false;
   let cloudOk = false;
 
-  // 1. Load from local / LAN Node server (db.json)
-  try {
-    const res = await apiFetch('/api/data', { cache: 'no-store' });
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.ok && json.data) {
-        const d = json.data;
-        if (d.counters) {
-          for (const k of ['lz', 'ksc', 'sg']) {
-            ctr[k] = ctr[k] || {};
-            const sc = d.counters[k] || {};
-            for (const y in sc) { ctr[k][y] = sc[y]; }
-          }
-        }
-        if (d.bills && typeof d.bills === 'object') {
-          for (const no in d.bills) {
-            const b = d.bills[no];
-            if (b && !isRecordExpired(b)) {
-              allBills[no] = b;
-            }
-          }
-          window.allBills = allBills;
-          rebuildIssuedFromBills();
-        }
-        if (d.drafts) {
-          for (const k of ['lz', 'ksc', 'sg']) {
-            memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
-          }
-        }
-        if (d.biz) {
-          for (const k in d.biz) {
-            if (B[k] && d.biz[k]) Object.assign(B[k].def, d.biz[k]);
-          }
-        }
-        if (d.settings && d.settings.retentionYears) {
-          setConfiguredRetentionYears(d.settings.retentionYears);
-          if ($('retentionSelect')) $('retentionSelect').value = String(d.settings.retentionYears);
-          updateRetentionDesc();
-        }
-        serverOk = true;
+  const refreshView = () => {
+    if (!key) home();
+    else { biz = loadBiz(key); fillBizForm(); draw(); renderDrafts(); }
+    if ($('cal') && !$('cal').hidden) renderCal(0);
+  };
+
+  // 1. Load cached encrypted browser vault immediately alongside server probe so bills appear instantly
+  const [srvRes, vault] = await Promise.all([
+    apiFetch('/api/data', { cache: 'no-store' }).then(async r => (r && r.ok ? await r.json().catch(() => null) : null)).catch(() => null),
+    loadEncryptedVault()
+  ]);
+
+  if (srvRes && srvRes.ok && srvRes.data) {
+    const d = srvRes.data;
+    if (d.counters) {
+      for (const k of ['lz', 'ksc', 'sg']) {
+        ctr[k] = ctr[k] || {};
+        const sc = d.counters[k] || {};
+        for (const y in sc) { ctr[k][y] = sc[y]; }
       }
     }
-  } catch (e) {
-    console.warn('Server sync notice:', e.message);
+    if (d.bills && typeof d.bills === 'object') {
+      for (const no in d.bills) {
+        const b = d.bills[no];
+        if (b && !isRecordExpired(b)) allBills[no] = b;
+      }
+      window.allBills = allBills;
+      rebuildIssuedFromBills();
+    }
+    if (d.drafts) {
+      for (const k of ['lz', 'ksc', 'sg']) {
+        memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
+      }
+    }
+    if (d.biz) {
+      for (const k in d.biz) {
+        if (B[k] && d.biz[k]) Object.assign(B[k].def, d.biz[k]);
+      }
+    }
+    if (d.settings && d.settings.retentionYears) {
+      setConfiguredRetentionYears(d.settings.retentionYears);
+      if ($('retentionSelect')) $('retentionSelect').value = String(d.settings.retentionYears);
+      updateRetentionDesc();
+    }
+    serverOk = true;
   }
 
-  // 2. Load from encrypted browser vault as offline/fallback cache when server is unavailable or empty
   const serverEmpty = serverOk && Object.keys(allBills).length === 0 && !Object.keys(ctr.lz || {}).length && !Object.keys(ctr.ksc || {}).length && !Object.keys(ctr.sg || {}).length;
-  if (!serverOk || serverEmpty) {
-    const vault = await loadEncryptedVault();
-    if (vault && typeof vault === 'object') {
-      if (vault.ctr) {
-        for (const k of ['lz', 'ksc', 'sg']) {
-          ctr[k] = ctr[k] || {};
-          Object.assign(ctr[k], vault.ctr[k] || {});
-        }
+  if ((!serverOk || serverEmpty) && vault && typeof vault === 'object') {
+    if (vault.ctr) {
+      for (const k of ['lz', 'ksc', 'sg']) {
+        ctr[k] = ctr[k] || {};
+        Object.assign(ctr[k], vault.ctr[k] || {});
       }
-      if (vault.allBills && typeof vault.allBills === 'object') {
-        for (const no in vault.allBills) {
-          const b = vault.allBills[no];
-          if (b && !isRecordExpired(b)) allBills[no] = b;
-        }
-        window.allBills = allBills;
-        rebuildIssuedFromBills();
+    }
+    if (vault.allBills && typeof vault.allBills === 'object') {
+      for (const no in vault.allBills) {
+        const b = vault.allBills[no];
+        if (b && !isRecordExpired(b)) allBills[no] = b;
       }
-      if (vault.memDrafts) {
-        for (const k of ['lz', 'ksc', 'sg']) {
-          memDrafts[k] = (vault.memDrafts[k] || []).filter(dr => !isRecordExpired(dr));
-        }
+      window.allBills = allBills;
+      rebuildIssuedFromBills();
+    }
+    if (vault.memDrafts) {
+      for (const k of ['lz', 'ksc', 'sg']) {
+        memDrafts[k] = (vault.memDrafts[k] || []).filter(dr => !isRecordExpired(dr));
       }
-      if (vault.bizMap) {
-        for (const k in vault.bizMap) {
-          if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
-        }
+    }
+    if (vault.bizMap) {
+      for (const k in vault.bizMap) {
+        if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
       }
-      if (vault.retentionYears) {
-        setConfiguredRetentionYears(vault.retentionYears);
-        if ($('retentionSelect')) $('retentionSelect').value = String(vault.retentionYears);
-        updateRetentionDesc();
-      }
+    }
+    if (vault.retentionYears) {
+      setConfiguredRetentionYears(vault.retentionYears);
+      if ($('retentionSelect')) $('retentionSelect').value = String(vault.retentionYears);
+      updateRetentionDesc();
     }
   }
 
-  // 2. Load from Cloud Firestore if configured
+  // Render local/vault state immediately without blocking on cloud requests
+  if (vault || serverOk) refreshView();
+
+  // 2. Load from Cloud Firestore in parallel if configured
   if (isFirebaseConfigured()) {
     try {
       await ensureAuthenticatedSession();
+      const [cloudSettings, cloudBills, cloudDrafts, cloudBiz] = await Promise.all([
+        getSettings(),
+        getBills(),
+        getDrafts(),
+        getBusinessDetails()
+      ]);
 
-      const cloudSettings = await getSettings();
       if (cloudSettings) {
         if (cloudSettings.counters) {
           for (const k of ['lz', 'ksc', 'sg']) {
@@ -1088,32 +1109,25 @@ async function initSync() {
         }
       }
 
-      const cloudBills = await getBills();
       if (cloudBills && typeof cloudBills === 'object') {
         for (const no in cloudBills) {
           const b = cloudBills[no];
-          if (b && !isRecordExpired(b)) {
-            allBills[no] = b;
-          }
+          if (b && !isRecordExpired(b)) allBills[no] = b;
         }
         window.allBills = allBills;
         rebuildIssuedFromBills();
       }
 
-      const cloudDrafts = await getDrafts();
       if (cloudDrafts) {
         for (const k of ['lz', 'ksc', 'sg']) {
           const merged = [...(memDrafts[k] || [])];
           for (const dr of (cloudDrafts[k] || [])) {
-            if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) {
-              merged.push(dr);
-            }
+            if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) merged.push(dr);
           }
           memDrafts[k] = merged;
         }
       }
 
-      const cloudBiz = await getBusinessDetails();
       if (cloudBiz) {
         for (const k in cloudBiz) {
           if (B[k] && cloudBiz[k]) Object.assign(B[k].def, cloudBiz[k]);
@@ -1134,17 +1148,7 @@ async function initSync() {
   } else {
     updateSyncUI('local', 'Not saved online (Local session only)');
   }
-
-  // Refresh UI immediately with synced data & counts
-  if (!key) {
-    home();
-  } else {
-    biz = loadBiz(key);
-    fillBizForm();
-    draw();
-    renderDrafts();
-  }
-  if ($('cal') && !$('cal').hidden) renderCal(0);
+  refreshView();
 }
 
 async function syncSaveBill(bData) {
@@ -1581,24 +1585,29 @@ $('no').addEventListener('keydown',e=>{
 
 $('print').onclick=()=>{const n=countBill();if(n)msg(n);window.print()};
 const WEEK=7*864e5;
-async function putDr(d){
+async function putDr(d, onlyKey = null, onlyDraft = null, skipVault = false){
  memDrafts=d;
  try{
   const tasks=[];
-  for(const k of ['lz','ksc','sg']){
-   for(const item of (d[k]||[])){
-    tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{}));
-   }
-  }
-  tasks.push(saveEncryptedVault());
-  if(isFirebaseConfigured()){
-   const retention=getConfiguredRetentionYears();
+  if(onlyKey && onlyDraft){
+   tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:onlyKey,draft:onlyDraft})}).catch(()=>{}));
+   if(isFirebaseConfigured()) tasks.push(saveDraft(onlyKey, onlyDraft, getConfiguredRetentionYears()).catch(()=>{}));
+  }else{
    for(const k of ['lz','ksc','sg']){
     for(const item of (d[k]||[])){
-     tasks.push(saveDraft(k, item, retention).catch(()=>{}));
+     tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{}));
+    }
+   }
+   if(isFirebaseConfigured()){
+    const retention=getConfiguredRetentionYears();
+    for(const k of ['lz','ksc','sg']){
+     for(const item of (d[k]||[])){
+      tasks.push(saveDraft(k, item, retention).catch(()=>{}));
+     }
     }
    }
   }
+  if(!skipVault) tasks.push(saveEncryptedVault());
   await Promise.all(tasks);
  }catch(e){}
 }
@@ -1664,13 +1673,15 @@ $('next').onclick = async () => {
  const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
  const existingDraft=editId?(d[key]||[]).find(z=>z.id===editId||(editNo&&String(z.no).toUpperCase()===String(editNo).toUpperCase())||String(z.no).toUpperCase()===String(no).toUpperCase()):null;
+ let savedDraftObj = existingDraft;
  if(existingDraft||(editId&&String(editId).toUpperCase()===String(no).toUpperCase())){
   if(existingDraft){existingDraft.f=f;existingDraft.at=Date.now();existingDraft.no=no}
-  else{d[key].push({id:String(Date.now()),no:no,at:Date.now(),f:f})}
+  else{savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};d[key].push(savedDraftObj)}
   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
   msg('Bill '+no+' updated · total bills '+y+': '+issuedN(key,y));
  }else{
-  d[key].push({id:String(Date.now()),no:no,at:Date.now(),f:f});
+  savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};
+  d[key].push(savedDraftObj);
   const mm=no.match(new RegExp('^'+y+B[key].code+'(\\d+)$','i'));
   const numPart=mm?+mm[1]:0;
   if(numPart>0){
@@ -1680,7 +1691,7 @@ $('next').onclick = async () => {
   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
   msg('Saved bill '+no+' · total bills '+y+': '+issuedN(key,y));
  }
- await putDr(d);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
+ await putDr(d,key,savedDraftObj,true);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
 };
 $('pdf').onclick=async()=>{
  const btn=$('pdf');btn.disabled=true;btn.classList.add('busy');msg('Preparing PDF…');
@@ -2087,22 +2098,28 @@ function tick(){
  const d=new Date(),p=n=>String(n).padStart(2,'0');
  let hr=d.getHours();const ap=hr>=12?'PM':'AM';hr=hr%12||12;
  const s=p(hr)+p(d.getMinutes())+p(d.getSeconds()),sec=d.getSeconds();
- setD($('ct'),s);setD($('lt'),s);$('ap').textContent=ap;$('lap').textContent=ap;
+ const lk=!$('lock').hidden||document.body.classList.contains('locked');
  const lg=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- $('cd').textContent=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});$('ld').textContent=lg;$('pd').textContent=lg;
  aS=unwrap(aS,sec*6);aM=unwrap(aM,d.getMinutes()*6+sec*.1);aH=unwrap(aH,(d.getHours()%12)*30+d.getMinutes()*.5);
- document.querySelectorAll('.hS').forEach(e=>e.style.transform='rotate('+aS+'deg)');
- document.querySelectorAll('.hM').forEach(e=>e.style.transform='rotate('+aM+'deg)');
- document.querySelectorAll('.hH').forEach(e=>e.style.transform='rotate('+aH+'deg)');
- document.querySelectorAll('.arc').forEach(a=>{if(sec===0){a.style.transition='none';a.style.strokeDashoffset='59';void a.getBoundingClientRect();a.style.transition=''}else a.style.strokeDashoffset=String(59-sec)});
- const day=(d-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5*100;
- $('dp').textContent=Math.round(day)+'%';$('dpb').style.width=day.toFixed(2)+'%';
- const lk=document.body.classList.contains('locked');
- if(lk&&!$('pop').hidden)popToggle(false);
- if(!$('pop').hidden){const rem=lk?0:Math.max(0,300000-(Date.now()-lastAct));$('al').textContent=Math.floor(rem/60000)+':'+p(Math.floor(rem%60000/1000))}
+ const setHand=(root,sel,deg)=>{const el=root&&root.querySelector(sel);if(el)el.style.transform='rotate('+deg+'deg)'};
+ const setArc=(root)=>{const a=root&&root.querySelector('.arc');if(!a)return;if(sec===0){a.style.transition='none';a.style.strokeDashoffset='59';requestAnimationFrame(()=>{a.style.transition=''})}else a.style.strokeDashoffset=String(59-sec)};
+ if(lk){
+  setD($('lt'),s);$('lap').textContent=ap;$('ld').textContent=lg;
+  setHand($('face1'),'.hS',aS);setHand($('face1'),'.hM',aM);setHand($('face1'),'.hH',aH);setArc($('face1'));
+  if(!$('pop').hidden)popToggle(false);
+  return;
+ }
+ setD($('ct'),s);$('ap').textContent=ap;
+ $('cd').textContent=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ if(!$('pop').hidden){
+  $('pd').textContent=lg;
+  setHand($('face2'),'.hS',aS);setHand($('face2'),'.hM',aM);setHand($('face2'),'.hH',aH);setArc($('face2'));
+  const day=(d-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5*100;
+  $('dp').textContent=Math.round(day)+'%';$('dpb').style.width=day.toFixed(2)+'%';
+  const rem=Math.max(0,300000-(Date.now()-lastAct));$('al').textContent=Math.floor(rem/60000)+':'+p(Math.floor(rem%60000/1000));
+ }
 }
 buildFace($('face1'));buildFace($('face2'));mk($('ct'));mk($('lt'));tick();setInterval(tick,1000);
-$('lock').addEventListener('pointermove',e=>{if(RMq||e.pointerType==='touch')return;const b=$('lt');b.style.setProperty('--ry',((e.clientX/innerWidth-.5)*14)+'deg');b.style.setProperty('--rx',((.5-e.clientY/innerHeight)*10)+'deg')});
 const IDLE=5*60*1000;
 function lockNow(){
  const c=$('lockCard'),l=$('lock');
@@ -2145,11 +2162,10 @@ function liveTotal(){
  $('pgb').style.width=(ok*20)+'%';
 }
 function countUp(){document.querySelectorAll('.cu').forEach(el=>{const to=+el.textContent;if(RM||!to)return;const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/800);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)})}
-$('cards').addEventListener('pointermove',e=>{const c=e.target.closest('.bc');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');c.style.setProperty('--ry',((x-.5)*8)+'deg');c.style.setProperty('--rx',((.5-y)*8)+'deg')});
+$('cards').addEventListener('pointermove',e=>{if(RM||e.pointerType==='touch')return;const c=e.target.closest('.bc');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');c.style.setProperty('--ry',((x-.5)*8)+'deg');c.style.setProperty('--rx',((.5-y)*8)+'deg')});
 $('cards').addEventListener('pointerout',e=>{const c=e.target.closest('.bc');if(c&&!c.contains(e.relatedTarget)){c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg')}});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const r=b.getBoundingClientRect();b.style.setProperty('--rx0',(e.clientX-r.left)+'px');b.style.setProperty('--ry0',(e.clientY-r.top)+'px');b.classList.remove('rip');void b.offsetWidth;b.classList.add('rip')});
-function burst(el,celebrate=false){if(RM)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,cols=celebrate?['#10b981','#34d399','#fbbf24','#a7f3d0','#38bdf8']:['#4f46e5','#6366f1','#34d399','#fbbf24'],cnt=celebrate?28:18;for(let i=0;i<cnt;i++){const s=document.createElement('i'),a=(i/cnt)*6.283+(Math.random()-.5)*.35,d=(celebrate?56:48)+Math.random()*(celebrate?84:68),sz=celebrate?(5+Math.random()*5):8,dur=(.78+Math.random()*.36).toFixed(2)+'s';s.className='cf';s.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+sz+'px;height:'+(i%3===0?sz:sz*1.35)+'px;border-radius:'+(i%2===0?'50%':'2px')+';background:'+cols[i%cols.length]+';--dx:'+Math.cos(a)*d+'px;--dy:'+(Math.sin(a)*d-28)+'px;--rt:'+(Math.random()*640-320)+'deg;--dur:'+dur;document.body.appendChild(s);setTimeout(()=>s.remove(),1200)}}
-addEventListener('pointermove',e=>{if(RM||e.pointerType==='touch')return;document.body.style.setProperty('--px',((e.clientX/innerWidth-.5)*40)+'px');document.body.style.setProperty('--py',((e.clientY/innerHeight-.5)*40)+'px')});
+function burst(el,celebrate=false){if(RM)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,cols=celebrate?['#10b981','#34d399','#fbbf24','#a7f3d0','#38bdf8']:['#4f46e5','#6366f1','#34d399','#fbbf24'],cnt=celebrate?24:14;const frag=document.createDocumentFragment();for(let i=0;i<cnt;i++){const s=document.createElement('i'),a=(i/cnt)*6.283+(Math.random()-.5)*.35,d=(celebrate?56:48)+Math.random()*(celebrate?84:68),sz=celebrate?(5+Math.random()*5):8,dur=(.78+Math.random()*.36).toFixed(2)+'s';s.className='cf';s.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+sz+'px;height:'+(i%3===0?sz:sz*1.35)+'px;border-radius:'+(i%2===0?'50%':'2px')+';background:'+cols[i%cols.length]+';--dx:'+Math.cos(a)*d+'px;--dy:'+(Math.sin(a)*d-28)+'px;--rt:'+(Math.random()*640-320)+'deg;--dur:'+dur;frag.appendChild(s);setTimeout(()=>s.remove(),1200)}document.body.appendChild(frag)}
 
 /* ---- calendar logic ---- */
 const fmtI=n=>'₹ '+(+n).toLocaleString('en-IN',{maximumFractionDigits:2});
