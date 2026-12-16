@@ -46,20 +46,22 @@ function withTimeout(promise, ms = 2500) {
   ]);
 }
 
+const SHARED_WORKSPACE_ID = "billpay_shared_v1";
+
 /**
- * Get user-isolated collection reference
+ * Get shared encrypted collection reference (so all authorized devices share the same encrypted bills)
  */
 function getUserCollection(collectionName) {
-  const user = requireAuthUser();
-  return collection(db, "users", user.uid, collectionName);
+  requireAuthUser();
+  return collection(db, "workspaces", SHARED_WORKSPACE_ID, collectionName);
 }
 
 /**
- * Get user-isolated document reference
+ * Get shared encrypted document reference
  */
 function getUserDoc(collectionName, docId) {
-  const user = requireAuthUser();
-  return doc(db, "users", user.uid, collectionName, String(docId));
+  requireAuthUser();
+  return doc(db, "workspaces", SHARED_WORKSPACE_ID, collectionName, String(docId));
 }
 
 // ==========================================
@@ -85,7 +87,7 @@ export async function saveBill(billData, retentionYears = null) {
   const encryptedEnvelope = await encryptPayload(
     billData,
     null,
-    user.uid,
+    SHARED_WORKSPACE_ID,
     retention,
     billDate
   );
@@ -176,7 +178,7 @@ export async function saveDraft(bizKey, draftData, retentionYears = 1) {
   const encryptedEnvelope = await encryptPayload(
     { ...draftData, bizKey },
     null,
-    user.uid,
+    SHARED_WORKSPACE_ID,
     retentionYears,
     draftDate
   );
@@ -257,7 +259,7 @@ export async function saveBusinessDetails(bizKey, bizData) {
   const encryptedEnvelope = await encryptPayload(
     bizData,
     null,
-    user.uid,
+    SHARED_WORKSPACE_ID,
     'never', // Business profile details persist until updated
     null
   );
@@ -311,7 +313,7 @@ export async function saveSettings(settingsData) {
   const encryptedEnvelope = await encryptPayload(
     merged,
     null,
-    user.uid,
+    SHARED_WORKSPACE_ID,
     'never',
     null
   );

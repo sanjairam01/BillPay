@@ -248,23 +248,25 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .lc #pwGo:disabled{opacity:.88;color:var(--acx)!important;cursor:not-allowed;transform:none;box-shadow:none}
 @media(max-width:420px){.otp{grid-template-columns:repeat(4,48px);gap:10px}.otp i{width:48px;height:54px}}
 /* ---- live clock on every page ---- */
-body{padding-top:36px}
-#clk{position:fixed;top:0;left:0;right:0;z-index:101;display:flex;justify-content:space-between;align-items:center;gap:12px;height:calc(36px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 16px 0;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd);font-size:13px;color:var(--mu)}
-#clk .tm{display:flex;align-items:center;gap:8px}
+body{padding-top:calc(42px + env(safe-area-inset-top,0px))}
+#clk{position:fixed;top:0;left:0;right:0;z-index:101;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:calc(40px + env(safe-area-inset-top,0px));height:auto;padding:env(safe-area-inset-top,0px) 16px 0;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd);font-size:13px;color:var(--mu)}
+#clk .tm{display:flex;align-items:center;gap:8px;flex-shrink:0}
 #clk b{font-size:15px;color:var(--tx);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 #clk small{font-size:11px;color:var(--ac);font-weight:700}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
 .ld{width:8px;height:8px;border-radius:50%;background:var(--ac);animation:pulse 2s infinite}
 .cl{animation:blink 1s steps(1) infinite}
 @media(min-width:861px){.panel{top:calc(env(safe-area-inset-top,0px) + 48px);max-height:calc(100vh - env(safe-area-inset-top,0px) - 60px)}}
-@media(max-width:860px){.ph{top:calc(env(safe-area-inset-top,0px) + 36px)}}
+@media(max-width:860px){.ph{top:calc(env(safe-area-inset-top,0px) + 40px)}}
 @media print{#clk{display:none!important}body{padding-top:0!important}}
 /* ---- clock v2: analog + rolling digits, big lock-screen time ---- */
 #clk{transition:opacity .4s}body.locked #clk{opacity:0;pointer-events:none}
-#clk .cdt{font-weight:600}
+#clk .cdt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clk .cdt::before{content:"";display:inline-block;vertical-align:-2px;width:13px;height:13px;margin-right:8px;border:1.5px solid var(--ac);border-top-width:4px;border-radius:3px}
 #clk .tm{gap:8px;padding:3px 13px 3px 8px;border:1px solid var(--bd);border-radius:999px;background:color-mix(in srgb,var(--card) 70%,transparent)}
-#clk .clk-left{display:flex;align-items:center;gap:10px}
+#clk .clk-left{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
+@media(max-width:560px){#clk{gap:6px;padding:env(safe-area-inset-top,0px) 10px 0}#clk .cdt{font-size:11.5px;padding:2px 6px 2px 4px}#clk .cdt::before{width:11px;height:11px;margin-right:5px}#clk .isl{gap:5px;padding:2px 8px 2px 6px}#clk .isl b .fcard{width:13px;height:20px;--f:12px}#clk .isl small{font-size:10px}.home{padding:28px 14px}}
+@media(max-width:420px){#clk .isl .sr{display:none}}
 .sync-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;transition:all .3s ease;cursor:help}
 .sync-dot.sync-online{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.25),0 0 8px rgba(16,185,129,.55)}
 .sync-dot.sync-offline,.sync-dot.sync-local{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.25),0 0 8px rgba(239,68,68,.55)}
@@ -520,9 +522,15 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
     <div class="sm-badge sm-badge-cloud">Cloud Database & Security</div>
     <div class="sm-action-card sm-info">
      <div class="sm-action-info">
-      <div class="sm-action-name"><span class="sm-icon">☁</span><h4>Firebase Cloud Firestore</h4></div>
-      <p id="cloudStatusTxt">Primary cloud database active. Client-side memory cache only (zero permanent local disk storage).</p>
+      <div class="sm-action-name"><span class="sm-icon">☁</span><h4>Cloud Sync & Security</h4></div>
+      <p id="cloudStatusTxt">Checking cloud database connection…</p>
       <div class="sm-meta-pill" id="encPill"><i class="sm-dot"></i> AES-256-GCM · 600,000 PBKDF2 Iterations</div>
+      <details id="fbSetupDetails" style="margin-top:10px">
+       <summary style="font-size:12px;color:var(--ac);font-weight:700;cursor:pointer">Configure Firebase Cloud Sync</summary>
+       <p style="margin:6px 0;font-size:11.5px;color:var(--mu)">Paste your Firebase <code>firebaseConfig</code> JSON/snippet here, or add Upstash Redis in Vercel Storage for automatic sync across every device:</p>
+       <textarea id="fbConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' style="font-size:11.5px;font-family:monospace"></textarea>
+       <button type="button" class="sm-btn" id="fbConnectBtn" style="margin-top:8px;background:var(--ac);color:var(--acx);border:0">Save & Connect Cloud</button>
+      </details>
      </div>
     </div>
    </div>
@@ -824,7 +832,7 @@ const resetAllCloudData = async (...a) => (await dbMod()).resetAllCloudData(...a
 const sweepExpiredRecords = async (...a) => (await dbMod()).sweepExpiredRecords(...a);
 const ensureAuthenticatedSession = async (...a) => (await authMod()).ensureAuthenticatedSession(...a);
 
-import { getFirebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+import { getFirebaseConfig, saveFirebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
 // Expose key utilities on window for console and test interaction
 window.saveBill = saveBill;
@@ -941,7 +949,7 @@ async function apiFetch(endpoint, opts = {}) {
       serverApiAvailable = true;
       return res;
     }
-    if ((res.status === 404 || res.status === 405) && !isLocalServerOrigin) {
+    if ((res.status === 404 || res.status === 405 || res.status === 503) && !isLocalServerOrigin) {
       serverApiAvailable = false;
       throw new Error('Server API unavailable');
     }
@@ -2619,6 +2627,29 @@ function renderCpmDots(val){
 }
 
 $('delBillBtn').onclick=()=>safeDeleteBill(editNo||curNo());
+if ($('fbConnectBtn')) {
+ $('fbConnectBtn').addEventListener('click', async () => {
+  const raw = ($('fbConfigInput') ? $('fbConfigInput').value : '').trim();
+  if (!raw) { msg('Paste your Firebase config first'); return; }
+  const parseCfg = txt => {
+   try { return JSON.parse(txt); } catch (e) {}
+   const out = {};
+   ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].forEach(k => {
+    const m = txt.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
+    if (m) out[k] = m[1];
+   });
+   return out;
+  };
+  const cfg = parseCfg(raw);
+  if (!cfg || !cfg.apiKey || !cfg.projectId || String(cfg.apiKey).includes('YOUR_API_KEY')) {
+   msg('Invalid Firebase config: apiKey and projectId are required');
+   return;
+  }
+  saveFirebaseConfig(cfg);
+  msg('✓ Firebase config saved — reconnecting…');
+  setTimeout(() => location.reload(), 450);
+ });
+}
 $('openSettingsBtn').addEventListener('click', openSettings);
 $('settingsCloseBtn').addEventListener('click', closeSettings);
 $('settingsModal').addEventListener('pointerdown', e => { if (e.target === $('settingsModal')) closeSettings(); });

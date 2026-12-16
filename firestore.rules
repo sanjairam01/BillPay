@@ -63,6 +63,12 @@ service cloud.firestore {
       }
     }
 
+    // Shared encrypted workspace scoped to authenticated sessions (zero plaintext allowed)
+    match /workspaces/{workspaceId}/{subcollection}/{docId} {
+      allow read, delete: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidEncryptedEnvelope(workspaceId);
+    }
+
     // Disallow any access to un-scoped documents
     match /{document=**} {
       allow read, write: if false;
