@@ -112,13 +112,13 @@ button.p:hover::before{animation:sheen .8s ease}
 button.rip::after{content:"";position:absolute;left:var(--rx0,50%);top:var(--ry0,50%);width:10px;height:10px;margin:-5px;border-radius:50%;background:currentColor;opacity:.25;animation:ripple .6s ease-out;pointer-events:none}
 input,textarea,select{transition:border-color .2s,box-shadow .2s}
 input:focus,textarea:focus,select:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent)}
-#lock{transition:opacity .35s}#lock.out{opacity:0;pointer-events:none}
+#lock{transition:opacity .42s cubic-bezier(.2,.8,.2,1),transform .42s cubic-bezier(.2,.8,.2,1)}#lock.out{opacity:0;transform:scale(1.04);pointer-events:none}
 #lock .lc{animation:pop .55s cubic-bezier(.2,.9,.3,1.2)}.lc .ic{animation:floaty 3s ease-in-out infinite;background:linear-gradient(135deg,var(--ac),var(--ac2))}
 @media print{body::before{display:none!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 body::before{translate:var(--px,0px) var(--py,0px);transition:translate .6s ease-out}
-.cf{position:fixed;z-index:200;width:8px;height:8px;margin:-4px;border-radius:2px;pointer-events:none;animation:cf .85s cubic-bezier(.2,.8,.3,1) forwards}
-@keyframes cf{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rt));opacity:0}}
+.cf{position:fixed;z-index:200;width:8px;height:8px;margin:-4px;border-radius:2px;pointer-events:none;animation:cf var(--dur,.9s) cubic-bezier(.16,.88,.3,1) forwards}
+@keyframes cf{0%{opacity:1;transform:translate(0,0) scale(.5) rotate(0deg)}22%{opacity:1;transform:translate(calc(var(--dx)*.38),calc(var(--dy)*.38 - 10px)) scale(1.12) rotate(calc(var(--rt)*.3))}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 46px)) scale(.45) rotate(var(--rt))}}
 @keyframes spin{to{transform:rotate(360deg)}}
 button.busy{pointer-events:none;opacity:.85}
 button.busy::after{content:"";position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -168,8 +168,9 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 .otp[hidden]{display:none!important}
 .otp i{position:relative;width:56px;height:62px;border-radius:14px;border:1.5px solid var(--bd);background:color-mix(in srgb,var(--bg) 75%,transparent);display:grid;place-items:center;font-style:normal;transition:border-color .2s,box-shadow .25s,transform .22s,background .2s}
 .otp i .pdot{width:13px;height:13px;border-radius:50%;background:var(--tx);transform:scale(0);opacity:0;transition:transform .22s cubic-bezier(.3,1.7,.5,1),opacity .15s}
-.otp i.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,var(--card))}
-.otp i.on .pdot{transform:scale(1);opacity:1}
+.otp i.on{border-color:color-mix(in srgb,#d99a26 70%,var(--ac));background:color-mix(in srgb,var(--ac) 8%,var(--card));box-shadow:0 2px 10px color-mix(in srgb,#d99a26 18%,transparent)}
+.otp i.on .pdot{transform:scale(1);opacity:1;animation:dotPop .28s cubic-bezier(.2,1.65,.4,1)}
+@keyframes dotPop{0%{transform:scale(0);box-shadow:0 0 0 0 rgba(217,154,38,.7)}60%{transform:scale(1.24);box-shadow:0 0 0 7px rgba(217,154,38,0)}100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
 .otp i.cur{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent);transform:translateY(-2px)}
 .otp i.cur::before{content:"";position:absolute;width:2px;height:22px;background:var(--ac);animation:blink 1s steps(1) infinite}
 .otp i.on.cur::before{display:none}
@@ -185,42 +186,54 @@ body::before{background:radial-gradient(40% 35% at 20% 25%,color-mix(in srgb,var
 #padlockWrap svg{max-width:300px}
 #keyCutWrap[hidden],#padlockWrap[hidden],#unlockSeal[hidden]{display:none!important}
 @keyframes stageIn{from{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:none}}
-#goldKeySvg{transform-origin:center}
-#goldKeySvg.cutting{animation:keyRecoil .24s cubic-bezier(.2,.9,.3,1.2)}
-@keyframes keyRecoil{0%{transform:translateY(0)}30%{transform:translateY(2.2px) rotate(-.6deg)}100%{transform:translateY(0)}}
+#goldKeySvg{transform-origin:center;animation:keyIdle 3.2s ease-in-out infinite}
+#goldKeySvg.cutting{animation:keyRecoil .28s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes keyIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes keyRecoil{0%{transform:translateY(0)}25%{transform:translateY(3px) rotate(-.75deg)}65%{transform:translateY(-.6px) rotate(.2deg)}100%{transform:translateY(0)}}
 .key-spark{opacity:0;transform-origin:center}
-.key-spark.pop{animation:sparkPop .52s ease-out forwards}
-@keyframes sparkPop{0%{opacity:0;transform:translateY(-9px) scale(.55)}18%{opacity:1;transform:translateY(-2px) scale(1.18)}55%{opacity:.95;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(2px) scale(1.4)}}
+.key-spark.pop{animation:sparkPop .54s cubic-bezier(.16,.88,.3,1) forwards}
+@keyframes sparkPop{0%{opacity:0;transform:translateY(-10px) scale(.5)}16%{opacity:1;transform:translateY(-1px) scale(1.22)}55%{opacity:.95;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(2px) scale(1.45)}}
+.spark-p{opacity:0;transform-box:fill-box;transform-origin:center;animation:sparkFly .52s cubic-bezier(.14,.85,.35,1) forwards}
+@keyframes sparkFly{0%{opacity:1;transform:translate(0,0) scale(1.1)}65%{opacity:.9;transform:translate(calc(var(--sx)*.78),calc(var(--sy)*.78)) scale(.85)}100%{opacity:0;transform:translate(var(--sx),calc(var(--sy) + 12px)) scale(.2)}}
 #padlockWrap{transform-origin:center}
-#padlockWrap.testing{animation:padEnter .32s cubic-bezier(.2,.9,.3,1.15) both}
-@keyframes padEnter{from{opacity:0;transform:scale(.93) translateY(5px)}to{opacity:1;transform:none}}
-#padKeyInsert{transform-origin:center;animation:keySlideIn .46s cubic-bezier(.18,.9,.28,1.04) both}
-@keyframes keySlideIn{0%{transform:translateX(46px);opacity:.25}72%{transform:translateX(-2px);opacity:1}100%{transform:translateX(0);opacity:1}}
-#padShackle{transform-origin:112px 26px;transition:transform .52s cubic-bezier(.3,1.55,.5,1)}
-#padlockWrap.open #padShackle{transform:translateY(-13px) rotate(-6deg)}
-#padlockWrap.bad{animation:sh .44s}
-.tumbler{transition:transform .34s cubic-bezier(.3,1.4,.5,1)}
-.tspring{transition:transform .34s cubic-bezier(.3,1.4,.5,1)}
-#padlockWrap.testing .tumbler{animation:pinBounce var(--pd,.32s) cubic-bezier(.45,.05,.55,.95) var(--pdel,.12s) infinite alternate}
-#padlockWrap.testing .tspring{animation:springFlex var(--pd,.32s) cubic-bezier(.45,.05,.55,.95) var(--pdel,.12s) infinite alternate}
-@keyframes pinBounce{0%{transform:translateY(-6px)}100%{transform:translateY(4.5px)}}
-@keyframes springFlex{0%{transform:scaleY(.72)}100%{transform:scaleY(1.18)}}
+#padlockWrap.testing{animation:padEnter .34s cubic-bezier(.2,.9,.3,1.15) both,padClink .2s ease-out .46s}
+@keyframes padEnter{from{opacity:0;transform:scale(.92) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes padClink{0%,100%{transform:translateX(0)}35%{transform:translateX(-3.5px) rotate(-.6deg)}75%{transform:translateX(1.5px)}}
+#padKeyInsert{transform-origin:center;animation:keySlideIn .48s cubic-bezier(.16,.9,.26,1.03) both}
+@keyframes keySlideIn{0%{transform:translateX(72px);opacity:0}76%{transform:translateX(-2.5px);opacity:1}100%{transform:translateX(0);opacity:1}}
+#padShackle{transform-origin:84px 44px;transition:transform .58s cubic-bezier(.22,1.65,.38,1)}
+#padlockWrap.open{animation:padOpenPop .4s cubic-bezier(.2,1.4,.4,1)}
+#padlockWrap.open #padShackle{transform:translateY(-16px) rotate(-14deg)}
+#padlockWrap.bad{animation:padBadRattle .46s cubic-bezier(.36,.07,.19,.97)}
+@keyframes padOpenPop{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-4px) scale(1.025)}100%{transform:translateY(0) scale(1)}}
+@keyframes padBadRattle{0%,100%{transform:translateX(0)}18%{transform:translateX(-8px) rotate(-1.6deg)}38%{transform:translateX(7px) rotate(1.4deg)}58%{transform:translateX(-5px) rotate(-1deg)}78%{transform:translateX(3px) rotate(.5deg)}}
+.tumbler{transition:transform .38s cubic-bezier(.22,1.5,.4,1)}
+.tspring{transition:transform .38s cubic-bezier(.22,1.5,.4,1)}
+#padlockWrap.testing .tumbler{animation:pinBounce var(--pd,.30s) cubic-bezier(.45,.05,.55,.95) var(--pdel,.12s) infinite alternate}
+#padlockWrap.testing .tspring{animation:springFlex var(--pd,.30s) cubic-bezier(.45,.05,.55,.95) var(--pdel,.12s) infinite alternate}
+@keyframes pinBounce{0%{transform:translateY(-7px)}100%{transform:translateY(4.5px)}}
+@keyframes springFlex{0%{transform:scaleY(.66)}100%{transform:scaleY(1.22)}}
 #shearLine{stroke:#94a3b8;stroke-dasharray:4 3;transition:stroke .25s,opacity .25s}
 #shearGlow{opacity:0;transition:opacity .28s}
-#padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2.2}
-#padlockWrap.bad #shearGlow{opacity:1;animation:glowPulse .45s ease-in-out 2}
-#padlockWrap.open #shearLine{stroke:#10b981;stroke-dasharray:none;stroke-width:2.2}
+#padlockWrap.bad #shearLine{stroke:#ef4444;stroke-dasharray:none;stroke-width:2.3}
+#padlockWrap.bad #shearGlow{opacity:1;animation:glowPulse .42s ease-in-out 2}
+#padlockWrap.open #shearLine{stroke:#10b981;stroke-dasharray:none;stroke-width:2.4}
 #padlockWrap.open #shearGlow{opacity:1}
-@keyframes glowPulse{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes glowPulse{0%,100%{opacity:.45}50%{opacity:1}}
 #unlockSeal{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0}
 .seal-aura{transform-origin:161px 61px;animation:auraPulse 1.8s ease-in-out infinite}
-@keyframes auraPulse{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1.07)}}
-.seal-ring{transform-origin:161px 61px;opacity:0;animation:sealRing .75s cubic-bezier(.15,.85,.35,1) .08s forwards}
-@keyframes sealRing{0%{opacity:.85;transform:scale(.82)}100%{opacity:0;transform:scale(1.62)}}
-.seal-pop{transform-origin:161px 61px;animation:sealPop .48s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes sealPop{0%{opacity:0;transform:scale(.45) rotate(-14deg)}70%{opacity:1;transform:scale(1.06) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
-.seal-chk{stroke-dasharray:60;stroke-dashoffset:60;animation:checkDraw .36s cubic-bezier(.2,.9,.3,1) .14s forwards}
+@keyframes auraPulse{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1.09)}}
+.seal-rays{transform-origin:161px 61px;animation:spin 16s linear infinite}
+.seal-ring,.seal-ring2{transform-origin:161px 61px;opacity:0}
+.seal-ring{animation:sealRing .82s cubic-bezier(.14,.86,.32,1) .06s forwards}
+.seal-ring2{animation:sealRing .82s cubic-bezier(.14,.86,.32,1) .24s forwards}
+@keyframes sealRing{0%{opacity:.9;transform:scale(.80)}100%{opacity:0;transform:scale(1.72)}}
+.seal-pop{transform-origin:161px 61px;animation:sealPop .52s cubic-bezier(.2,1.55,.38,1) both}
+@keyframes sealPop{0%{opacity:0;transform:scale(.38) rotate(-18deg)}68%{opacity:1;transform:scale(1.08) rotate(3deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.seal-chk{stroke-dasharray:60;stroke-dashoffset:60;animation:checkDraw .36s cubic-bezier(.2,.9,.3,1) .16s forwards}
 @keyframes checkDraw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+.seal-sheen{animation:sealSheen .75s cubic-bezier(.25,.8,.25,1) .34s both}
+@keyframes sealSheen{0%{transform:translateX(-95px) skewX(-22deg);opacity:0}25%{opacity:.55}100%{transform:translateX(125px) skewX(-22deg);opacity:0}}
 .key-hint{font-size:12px;color:var(--mu);margin:2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
 .lc .err{color:#dc2626;font-size:12.5px;font-weight:600;margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.25)}
 .lockout-bar{height:4px;border-radius:99px;background:rgba(220,38,38,.18);overflow:hidden;margin:6px 0 2px}
@@ -702,13 +715,21 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
    <svg class="seal-svg" viewBox="0 0 320 122" aria-hidden="true">
     <defs>
      <radialGradient id="sealBg" cx="38%" cy="30%" r="65%"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="45%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></radialGradient>
-     <radialGradient id="sealAura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".46"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+     <radialGradient id="sealAura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".48"/><stop offset="100%" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+     <linearGradient id="sealSheenGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0"/><stop offset="50%" stop-color="#ffffff" stop-opacity=".45"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+     <clipPath id="sealClip"><circle cx="161" cy="61" r="46"/></clipPath>
     </defs>
-    <circle class="seal-aura" cx="161" cy="61" r="56" fill="url(#sealAura)"/>
+    <circle class="seal-aura" cx="161" cy="61" r="58" fill="url(#sealAura)"/>
+    <g class="seal-rays" opacity=".28" stroke="#34d399" stroke-width="1.6" stroke-linecap="round">
+     <line x1="161" y1="5" x2="161" y2="12"/><line x1="161" y1="110" x2="161" y2="117"/><line x1="105" y1="61" x2="112" y2="61"/><line x1="210" y1="61" x2="217" y2="61"/>
+     <line x1="121" y1="21" x2="126" y2="26"/><line x1="196" y1="96" x2="201" y2="101"/><line x1="201" y1="21" x2="196" y2="26"/><line x1="126" y1="96" x2="121" y2="101"/>
+    </g>
     <circle class="seal-ring" cx="161" cy="61" r="38" fill="none" stroke="#34d399" stroke-width="2.6"/>
+    <circle class="seal-ring2" cx="161" cy="61" r="38" fill="none" stroke="#a7f3d0" stroke-width="1.8"/>
     <g class="seal-pop">
      <path d="M160 15 L170 21 L181 18 L188 27 L199 28 L202 39 L211 45 L209 56 L214 66 L207 75 L207 86 L197 91 L192 101 L181 101 L172 108 L162 104 L151 108 L143 101 L132 101 L127 91 L117 86 L117 75 L110 66 L115 56 L113 45 L122 39 L125 28 L136 27 L143 18 L154 21 Z" fill="url(#sealBg)" stroke="#065f46" stroke-width="1.5"/>
-     <circle cx="161" cy="61" r="32" fill="none" stroke="#d1fae5" stroke-width="1.4" opacity=".6"/>
+     <circle cx="161" cy="61" r="32" fill="none" stroke="#d1fae5" stroke-width="1.4" opacity=".62"/>
+     <g clip-path="url(#sealClip)"><rect class="seal-sheen" x="120" y="10" width="38" height="104" fill="url(#sealSheenGrad)"/></g>
      <polyline class="seal-chk" points="145 61 156 72 178 49" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
    </svg>
@@ -1799,7 +1820,9 @@ function triggerKeySpark(slotIdx){
  if(keySvg){keySvg.classList.remove('cutting');void keySvg.getBoundingClientRect();keySvg.classList.add('cutting');}
  if(!g||slotIdx<0||slotIdx>=KEY_X.length)return;
  const cx=KEY_X[slotIdx],cy=26;
- g.innerHTML=`<g class="key-spark pop"><rect x="${cx-2}" y="-14" width="4" height="40" rx="2" fill="url(#laserBeam)"/><circle cx="${cx}" cy="${cy}" r="14" fill="url(#sparkFlare)"/><path transform="translate(${cx},${cy})" d="M0 -11 L1.8 -1.8 L11 0 L1.8 1.8 L0 11 L-1.8 1.8 L-11 0 L-1.8 -1.8 Z" fill="#ffffff"/></g>`;
+ const pts=[[-22,-18,2.2],[-13,-24,1.8],[0,-26,1.6],[14,-23,2.0],[24,-16,2.1],[-18,-6,1.5],[19,-5,1.6]];
+ const ps=pts.map(([sx,sy,r])=>`<circle class="spark-p" style="--sx:${sx}px;--sy:${sy}px" cx="${cx}" cy="${cy}" r="${r}" fill="${r>1.9?'#ffffff':'#fde047'}"/>`).join('');
+ g.innerHTML=`<g class="key-spark pop"><rect x="${cx-2}" y="-14" width="4" height="40" rx="2" fill="url(#laserBeam)"/><circle cx="${cx}" cy="${cy}" r="16" fill="url(#sparkFlare)"/><path transform="translate(${cx},${cy})" d="M0 -12 L2 -2 L12 0 L2 2 L0 12 L-2 2 L-12 0 L-2 -2 Z" fill="#ffffff"/>${ps}</g>`;
 }
 function buildPadlockVisual(pin,state){
  const tumG=$('padTumblers'),insG=$('padKeyInsert'),wrap=$('padlockWrap'),sg=$('shearGlow');
@@ -1808,15 +1831,15 @@ function buildPadlockVisual(pin,state){
  if(state)wrap.classList.add(state);
  if(sg)sg.setAttribute('fill',state==='open'?'url(#goodShearGrad)':'url(#badShearGrad)');
  const s=String(pin||'');
- const badOffsets=[-7.5,6.5,-5.5,8],durs=['.28s','.34s','.30s','.36s'],dels=['.10s','.17s','.23s','.14s'];
+ const badOffsets=[-7.5,6.5,-5.5,8],durs=['.26s','.32s','.28s','.34s'],dels=['.08s','.15s','.21s','.11s'];
  let tHtml='';
  for(let i=0;i<4;i++){
   const x=KEY_X[i];
   const off=state==='bad'?badOffsets[i]:0;
-  const pinTop=58+off;
+  const driverBot=82+off,keyPinTop=84+off;
   tHtml+=`<rect x="${x-8}" y="51" width="16" height="62" rx="4" fill="#090c12" stroke="#334155" stroke-width=".9"/>`;
   tHtml+=`<path class="tspring" style="transform-origin:${x}px 52px;--pd:${durs[i]};--pdel:${dels[i]}" d="M${x-4.5} 52 C${x+5} 53,${x+5} 55,${x-4.5} 56 C${x+5} 57,${x+5} 59,${x-4.5} 60" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>`;
-  tHtml+=`<g class="tumbler" style="--pd:${durs[i]};--pdel:${dels[i]}"><rect x="${x-5.5}" y="${pinTop}" width="11" height="23" rx="2.5" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><rect x="${x-5.5}" y="${pinTop+22}" width="11" height="1.5" fill="#1e293b"/><polygon points="${x-5.5},${pinTop+24} ${x+5.5},${pinTop+24} ${x},${pinTop+31}" fill="url(#pinMetal)" stroke="#475569" stroke-width=".6"/></g>`;
+  tHtml+=`<g class="tumbler" style="--pd:${durs[i]};--pdel:${dels[i]}"><rect x="${x-5.5}" y="${driverBot-18}" width="11" height="18" rx="2" fill="url(#pinMetal)" stroke="#475569" stroke-width=".8"/><line x1="${x-5.5}" y1="${driverBot+1}" x2="${x+5.5}" y2="${driverBot+1}" stroke="#0f172a" stroke-width="1.6"/><rect x="${x-5.5}" y="${keyPinTop}" width="11" height="10" rx="1.5" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".7"/><polygon points="${x-5.5},${keyPinTop+10} ${x+5.5},${keyPinTop+10} ${x},${keyPinTop+17}" fill="url(#padGoldGrad)" stroke="#7c4c07" stroke-width=".6"/></g>`;
  }
  tumG.innerHTML=tHtml;
  if(state==='testing'||!insG.innerHTML){
@@ -1918,12 +1941,12 @@ async function tryUnlock(){
   $('keyHint').textContent='✓ Unlocked';
   setTimeout(()=>{
    $('padlockWrap').hidden=true;$('unlockSeal').hidden=false;
-   burst($('unlockSeal'));
+   burst($('unlockSeal'),true);
    c.classList.add('ok');p.blur();
    setTimeout(()=>{
     document.body.classList.remove('locked');
     $('lock').classList.add('out');
-    setTimeout(()=>{$('lock').hidden=true;resetLockVisualState();unlockBusy=false},380);
+    setTimeout(()=>{$('lock').hidden=true;resetLockVisualState();unlockBusy=false},420);
     $('home').inert=false;
     $('app').inert=false;
     p.value='';prevPinLen=0;
@@ -1940,8 +1963,8 @@ async function tryUnlock(){
       renderDrafts();
      } catch(e){}
     })();
-   },760);
-  },360);
+   },860);
+  },460);
  }else{
   const res=recordFailedPinAttempt();
   buildPadlockVisual(entered,'bad');
@@ -2101,7 +2124,7 @@ function countUp(){document.querySelectorAll('.cu').forEach(el=>{const to=+el.te
 $('cards').addEventListener('pointermove',e=>{const c=e.target.closest('.bc');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');c.style.setProperty('--ry',((x-.5)*8)+'deg');c.style.setProperty('--rx',((.5-y)*8)+'deg')});
 $('cards').addEventListener('pointerout',e=>{const c=e.target.closest('.bc');if(c&&!c.contains(e.relatedTarget)){c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg')}});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const r=b.getBoundingClientRect();b.style.setProperty('--rx0',(e.clientX-r.left)+'px');b.style.setProperty('--ry0',(e.clientY-r.top)+'px');b.classList.remove('rip');void b.offsetWidth;b.classList.add('rip')});
-function burst(el){if(RM)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,cols=['#4f46e5'];for(let i=0;i<16;i++){const s=document.createElement('i'),a=Math.random()*6.283,d=50+Math.random()*70;s.className='cf';s.style.cssText='left:'+cx+'px;top:'+cy+'px;background:'+cols[i%cols.length]+';--dx:'+Math.cos(a)*d+'px;--dy:'+(Math.sin(a)*d-30)+'px;--rt:'+(Math.random()*540-270)+'deg';document.body.appendChild(s);setTimeout(()=>s.remove(),900)}}
+function burst(el,celebrate=false){if(RM)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,cols=celebrate?['#10b981','#34d399','#fbbf24','#a7f3d0','#38bdf8']:['#4f46e5','#6366f1','#34d399','#fbbf24'],cnt=celebrate?28:18;for(let i=0;i<cnt;i++){const s=document.createElement('i'),a=(i/cnt)*6.283+(Math.random()-.5)*.35,d=(celebrate?56:48)+Math.random()*(celebrate?84:68),sz=celebrate?(5+Math.random()*5):8,dur=(.78+Math.random()*.36).toFixed(2)+'s';s.className='cf';s.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+sz+'px;height:'+(i%3===0?sz:sz*1.35)+'px;border-radius:'+(i%2===0?'50%':'2px')+';background:'+cols[i%cols.length]+';--dx:'+Math.cos(a)*d+'px;--dy:'+(Math.sin(a)*d-28)+'px;--rt:'+(Math.random()*640-320)+'deg;--dur:'+dur;document.body.appendChild(s);setTimeout(()=>s.remove(),1200)}}
 addEventListener('pointermove',e=>{if(RM||e.pointerType==='touch')return;document.body.style.setProperty('--px',((e.clientX/innerWidth-.5)*40)+'px');document.body.style.setProperty('--py',((e.clientY/innerHeight-.5)*40)+'px')});
 
 /* ---- calendar logic ---- */
