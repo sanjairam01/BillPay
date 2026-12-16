@@ -1,16 +1,25 @@
 /**
  * Vercel Serverless API Router for BillPay (/api/*)
- * Persists shared billing data globally via Upstash Redis / Vercel KV REST API
- * when KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
- * environment variables are configured in Vercel.
+ * Zero-Firebase persistent backend supporting:
+ * 1. Upstash Redis / Vercel KV (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN or KV_REST_API_*)
+ * 2. Private GitHub Gist (GITHUB_TOKEN + GITHUB_GIST_ID)
  */
 
 const REDIS_KEY = 'billspay:db:v1';
+const GIST_FILENAME = 'billpay-db.json';
 
-function getRedisCreds() {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
-  return url && token ? { url: url.replace(/\/+$/, ''), token } : null;
+function getStorageBackend() {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  if (redisUrl && redisToken) {
+    return { type: 'redis', url: redisUrl.replace(/\/+$/, ''), token: redisToken };
+  }
+  const ghToken = process.env.GITHUB_TOKEN || '';
+  const ghGistId = process.env.GITHUB_GIST_ID || '';
+  if (ghToken && ghGistId) {
+    return { type: 'gist', token: ghToken, gistId: ghGistId };
+  }
+  return null;
 }
 
 function getEmptyData() {
@@ -108,11 +117,11 @@ function cleanupData(data, skipCounterRecompute = false) {
   return data;
 }
 
-async function kvCmd(creds, commandParts) {
-  const res = await fetch(creds.url, {
+async function kvCmd(backend, commandParts) {
+  const res = await fetch(backend.url, {
     method: 'POST',
     headers: {
-      Authorization: 'Bearer ' + creds.token,
+      Authorization: 'Bearer ' + backend.token,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(commandParts)
@@ -121,16 +130,45 @@ async function kvCmd(creds, commandParts) {
   return res.json();
 }
 
-async function loadData(creds) {
-  const out = await kvCmd(creds, ['GET', REDIS_KEY]);
-  if (!out || !out.result) return cleanupData(getEmptyData());
-  const parsed = typeof out.result === 'string' ? JSON.parse(out.result) : out.result;
-  return cleanupData(parsed);
+async function loadData(backend) {
+  if (backend.type === 'redis') {
+    const out = await kvCmd(backend, ['GET', REDIS_KEY]);
+    if (!out || !out.result) return cleanupData(getEmptyData());
+    const parsed = typeof out.result === 'string' ? JSON.parse(out.result) : out.result;
+    return cleanupData(parsed);
+  }
+  const r = await fetch('https://api.github.com/gists/' + backend.gistId, {
+    headers: {
+      Authorization: 'Bearer ' + backend.token,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  });
+  if (!r.ok) throw new Error('GitHub Gist error ' + r.status);
+  const g = await r.json();
+  const fileObj = g && g.files && (g.files[GIST_FILENAME] || Object.values(g.files)[0]);
+  if (!fileObj || !fileObj.content) return cleanupData(getEmptyData());
+  return cleanupData(JSON.parse(fileObj.content));
 }
 
-async function saveData(creds, data, skipCounterRecompute = false) {
+async function saveData(backend, data, skipCounterRecompute = false) {
   const clean = cleanupData(data, skipCounterRecompute);
-  await kvCmd(creds, ['SET', REDIS_KEY, JSON.stringify(clean)]);
+  const jsonStr = JSON.stringify(clean);
+  if (backend.type === 'redis') {
+    await kvCmd(backend, ['SET', REDIS_KEY, jsonStr]);
+  } else {
+    const r = await fetch('https://api.github.com/gists/' + backend.gistId, {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer ' + backend.token,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      body: JSON.stringify({ files: { [GIST_FILENAME]: { content: jsonStr } } })
+    });
+    if (!r.ok) throw new Error('GitHub Gist save error ' + r.status);
+  }
   return clean;
 }
 
@@ -144,9 +182,9 @@ function getBody(req) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const creds = getRedisCreds();
-  if (!creds) {
-    return res.status(503).json({ ok: false, unconfigured: true, error: 'Remote database not configured on Vercel' });
+  const backend = getStorageBackend();
+  if (!backend) {
+    return res.status(503).json({ ok: false, unconfigured: true, error: 'Remote storage not configured on Vercel' });
   }
 
   const action = String((req.query && req.query.action) || '').toLowerCase();
@@ -154,18 +192,18 @@ module.exports = async function handler(req, res) {
 
   try {
     if (action === 'status' && req.method === 'GET') {
-      return res.status(200).json({ ok: true, online: true, storage: 'vercel-kv', timestamp: Date.now() });
+      return res.status(200).json({ ok: true, online: true, storage: backend.type, timestamp: Date.now() });
     }
 
     if (action === 'data' && req.method === 'GET') {
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       return res.status(200).json({ ok: true, data });
     }
 
     if (action === 'save-bill' && req.method === 'POST') {
       const { no, key, f, isDraft } = body;
       if (!no || !key) return res.status(400).json({ ok: false, error: 'Missing bill no or key' });
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       const year = body.year || (f && f.date ? f.date.slice(0, 4) : '') || (no.match(/^(\d{4})/) || [])[1] || String(new Date().getFullYear());
       const retention = (data.settings && data.settings.retentionYears) || 1;
       const billDate = (f && f.date) ? f.date : new Date().toISOString();
@@ -182,36 +220,36 @@ module.exports = async function handler(req, res) {
         data.counters[key] = data.counters[key] || {};
         if (nextN > (data.counters[key][year] || 0)) data.counters[key][year] = nextN;
       }
-      const clean = await saveData(creds, data);
+      const clean = await saveData(backend, data);
       return res.status(200).json({ ok: true, counters: clean.counters, bills: clean.bills });
     }
 
     if (action === 'save-draft' && req.method === 'POST') {
       const { key, draft } = body;
       if (!key || !draft || !draft.id) return res.status(400).json({ ok: false, error: 'Invalid draft payload' });
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       data.drafts[key] = data.drafts[key] || [];
       const idx = data.drafts[key].findIndex(d => d.id === draft.id);
       if (idx !== -1) data.drafts[key][idx] = draft;
       else data.drafts[key].push(draft);
-      await saveData(creds, data);
+      await saveData(backend, data);
       return res.status(200).json({ ok: true });
     }
 
     if (action === 'delete-draft' && req.method === 'POST') {
       const { key, id, no } = body;
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       if (data.drafts && data.drafts[key]) {
         data.drafts[key] = data.drafts[key].filter(d => d.id !== id);
       }
       if (no && data.bills && data.bills[no]) delete data.bills[no];
-      const clean = await saveData(creds, data);
+      const clean = await saveData(backend, data);
       return res.status(200).json({ ok: true, counters: clean.counters });
     }
 
     if (action === 'delete-bill' && req.method === 'POST') {
       const { no } = body;
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       if (no && data.bills && data.bills[no]) delete data.bills[no];
       if (no && data.drafts) {
         for (const k of ['lz', 'ksc', 'sg']) {
@@ -231,34 +269,34 @@ module.exports = async function handler(req, res) {
         data.counters[delKey] = data.counters[delKey] || {};
         data.counters[delKey][delYr] = maxN + 1;
       }
-      const clean = await saveData(creds, data, true);
+      const clean = await saveData(backend, data, true);
       return res.status(200).json({ ok: true, counters: clean.counters });
     }
 
     if (action === 'save-biz' && req.method === 'POST') {
       const { key, biz } = body;
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       if (key && biz) {
         data.biz = data.biz || {};
         data.biz[key] = biz;
-        await saveData(creds, data);
+        await saveData(backend, data);
       }
       return res.status(200).json({ ok: true });
     }
 
     if (action === 'count-bill' && req.method === 'POST') {
       const { key, year, nextCounter } = body;
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       if (key && year && typeof nextCounter === 'number') {
         data.counters[key] = data.counters[key] || {};
         if (nextCounter > (data.counters[key][year] || 0)) data.counters[key][year] = nextCounter;
-        await saveData(creds, data);
+        await saveData(backend, data);
       }
       return res.status(200).json({ ok: true, counters: data.counters });
     }
 
     if (action === 'save-settings' && req.method === 'POST') {
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       data.settings = Object.assign({}, data.settings || {}, body);
       if (body.retentionYears) {
         const ret = body.retentionYears;
@@ -270,12 +308,12 @@ module.exports = async function handler(req, res) {
           b.expiresAt = computeExpiresAt(bDate, ret);
         }
       }
-      await saveData(creds, data);
+      await saveData(backend, data);
       return res.status(200).json({ ok: true, settings: data.settings });
     }
 
     if (action === 'sweep-expired' && req.method === 'POST') {
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       const retention = (data.settings && data.settings.retentionYears) || 1;
       let purged = 0;
       for (const no in (data.bills || {})) {
@@ -288,15 +326,15 @@ module.exports = async function handler(req, res) {
           purged += before - data.drafts[k].length;
         }
       }
-      await saveData(creds, data, true);
+      await saveData(backend, data, true);
       return res.status(200).json({ ok: true, purged });
     }
 
     if (action === 'reset-counters' && req.method === 'POST') {
-      const data = await loadData(creds);
+      const data = await loadData(backend);
       const currentYear = String(new Date().getFullYear());
       data.counters = { lz: { [currentYear]: 1 }, ksc: { [currentYear]: 1 }, sg: { [currentYear]: 1 } };
-      await saveData(creds, data, true);
+      await saveData(backend, data, true);
       return res.status(200).json({ ok: true });
     }
 
@@ -304,7 +342,7 @@ module.exports = async function handler(req, res) {
       const data = getEmptyData();
       const currentYear = String(new Date().getFullYear());
       data.counters = { lz: { [currentYear]: 1 }, ksc: { [currentYear]: 1 }, sg: { [currentYear]: 1 } };
-      await saveData(creds, data, true);
+      await saveData(backend, data, true);
       return res.status(200).json({ ok: true });
     }
 

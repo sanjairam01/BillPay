@@ -522,15 +522,25 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
     <div class="sm-badge sm-badge-cloud">Cloud Database & Security</div>
     <div class="sm-action-card sm-info">
      <div class="sm-action-info">
-      <div class="sm-action-name"><span class="sm-icon">☁</span><h4>Cloud Sync & Security</h4></div>
-      <p id="cloudStatusTxt">Checking cloud database connection…</p>
+      <div class="sm-action-name"><span class="sm-icon">☁</span><h4>Cloud Sync &amp; Storage</h4></div>
+      <p id="cloudStatusTxt">Checking cloud storage connection…</p>
       <div class="sm-meta-pill" id="encPill"><i class="sm-dot"></i> AES-256-GCM · 600,000 PBKDF2 Iterations</div>
-      <details id="fbSetupDetails" style="margin-top:10px">
-       <summary style="font-size:12px;color:var(--ac);font-weight:700;cursor:pointer">Configure Firebase Cloud Sync</summary>
-       <p style="margin:6px 0;font-size:11.5px;color:var(--mu)">Paste your Firebase <code>firebaseConfig</code> JSON/snippet here, or add Upstash Redis in Vercel Storage for automatic sync across every device:</p>
-       <textarea id="fbConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' style="font-size:11.5px;font-family:monospace"></textarea>
-       <button type="button" class="sm-btn" id="fbConnectBtn" style="margin-top:8px;background:var(--ac);color:var(--acx);border:0">Save & Connect Cloud</button>
+      <details id="gistSetupDetails" style="margin-top:10px">
+       <summary style="font-size:12px;color:var(--ac);font-weight:700;cursor:pointer">Encrypted GitHub Gist Cloud Sync (Works Everywhere)</summary>
+       <p style="margin:6px 0;font-size:11.5px;color:var(--mu)">Store your AES-256-GCM encrypted bills in a private GitHub Gist (or connect Upstash Redis / GitHub Gist in Vercel env vars):</p>
+       <input id="gistTokenInput" type="password" placeholder="GitHub Token (gist scope) or paste Sync Key" style="font-size:12px;margin-bottom:6px" autocomplete="off">
+       <input id="gistIdInput" type="text" placeholder="Gist ID (leave blank on 1st device to auto-create)" style="font-size:12px;font-family:monospace">
+       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="sm-btn" id="gistConnectBtn" style="background:var(--ac);color:var(--acx);border:0">Save &amp; Connect Cloud</button>
+        <button type="button" class="sm-btn" id="gistCopyBtn" style="background:var(--bd);color:var(--tx)" hidden>Copy Sync Key</button>
+        <button type="button" class="sm-btn sm-btn-danger" id="gistDisconnectBtn" hidden>Disconnect</button>
+       </div>
       </details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+       <button type="button" class="sm-btn" id="btnExportBackup" style="background:var(--bd);color:var(--tx)">Export Encrypted Backup</button>
+       <button type="button" class="sm-btn" id="btnImportBackup" style="background:var(--bd);color:var(--tx)">Import Backup</button>
+       <input type="file" id="importBackupFile" accept=".json,application/json" hidden>
+      </div>
      </div>
     </div>
    </div>
@@ -814,34 +824,25 @@ import {
   SUPPORTED_RETENTION_OPTIONS 
 } from "./data-expiration.js";
 
-let _dbMod = null, _authMod = null;
-async function dbMod() { return _dbMod || (_dbMod = await import('./database.js')); }
-async function authMod() { return _authMod || (_authMod = await import('./authentication.js')); }
-const saveBill = async (...a) => (await dbMod()).saveBill(...a);
-const getBills = async (...a) => (await dbMod()).getBills(...a);
-const deleteBill = async (...a) => (await dbMod()).deleteBill(...a);
-const saveDraft = async (...a) => (await dbMod()).saveDraft(...a);
-const getDrafts = async (...a) => (await dbMod()).getDrafts(...a);
-const deleteDraft = async (...a) => (await dbMod()).deleteDraft(...a);
-const saveBusinessDetails = async (...a) => (await dbMod()).saveBusinessDetails(...a);
-const getBusinessDetails = async (...a) => (await dbMod()).getBusinessDetails(...a);
-const saveSettings = async (...a) => (await dbMod()).saveSettings(...a);
-const getSettings = async (...a) => (await dbMod()).getSettings(...a);
-const resetCloudCounters = async (...a) => (await dbMod()).resetCloudCounters(...a);
-const resetAllCloudData = async (...a) => (await dbMod()).resetAllCloudData(...a);
-const sweepExpiredRecords = async (...a) => (await dbMod()).sweepExpiredRecords(...a);
-const ensureAuthenticatedSession = async (...a) => (await authMod()).ensureAuthenticatedSession(...a);
-
-import { getFirebaseConfig, saveFirebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+const GIST_CFG_KEY = 'billspay_gist_cfg_v1';
+const GIST_FILE = 'billpay-encrypted-vault.json';
+function getGistConfig() {
+  try {
+    const raw = localStorage.getItem(GIST_CFG_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    return (c && c.token && c.gistId) ? c : null;
+  } catch (e) { return null; }
+}
+function isGistConfigured() { return !!getGistConfig(); }
+function saveGistConfig(token, gistId) {
+  localStorage.setItem(GIST_CFG_KEY, JSON.stringify({ token: String(token).trim(), gistId: String(gistId).trim() }));
+}
+function clearGistConfig() {
+  try { localStorage.removeItem(GIST_CFG_KEY); } catch (e) {}
+}
 
 // Expose key utilities on window for console and test interaction
-window.saveBill = saveBill;
-window.getBills = getBills;
-window.deleteBill = deleteBill;
-window.saveDraft = saveDraft;
-window.getDrafts = getDrafts;
-window.deleteDraft = deleteDraft;
-window.sweepExpiredRecords = sweepExpiredRecords;
 window.calculateExpirationDate = calculateExpirationDate;
 window.isRecordExpired = isRecordExpired;
 window.getConfiguredRetentionYears = getConfiguredRetentionYears;
@@ -887,12 +888,14 @@ function updateSyncUI(status, label) {
   }
   const cst = $('cloudStatusTxt');
   if (cst) {
-    if (isFirebaseConfigured()) {
-      cst.textContent = 'Connected to Firebase Cloud Firestore (AES-256-GCM encrypted). Live cross-device sync active.';
-    } else if (serverApiAvailable === true) {
-      cst.textContent = 'Connected to local LAN server (db.json). Live cross-device sync is active across devices on this network.';
+    if (serverApiAvailable === true) {
+      cst.textContent = isLocalServerOrigin
+        ? 'Connected to local LAN server (db.json). Live cross-device sync is active across devices on this network.'
+        : 'Connected to Vercel Cloud API. Live cross-device sync is active everywhere.';
+    } else if (isGistConfigured()) {
+      cst.textContent = 'Connected to Encrypted GitHub Gist Cloud (AES-256-GCM). Live cross-device sync active everywhere.';
     } else {
-      cst.textContent = 'Cloud database not configured yet (add your Firebase credentials in firebase-config.js for cross-device sync on Vercel). Saved encrypted in this browser only.';
+      cst.textContent = 'Not connected to remote sync yet. Connect GitHub Gist below, add Upstash Redis/GitHub Gist in Vercel env vars, or export an encrypted backup.';
     }
   }
 }
@@ -969,21 +972,104 @@ async function apiFetch(endpoint, opts = {}) {
 
 const VAULT_KEY = 'billspay_enc_vault_v1';
 
-async function saveEncryptedVault() {
-  if (!getActiveEncryptionKey()) return;
+let gistPushPromise = null;
+async function pushGistVault(env) {
+  const cfg = getGistConfig();
+  if (!cfg || !env) return false;
+  const run = async () => {
+    const r = await fetch('https://api.github.com/gists/' + cfg.gistId, {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer ' + cfg.token,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(env) } } })
+    });
+    return r.ok;
+  };
+  gistPushPromise = (gistPushPromise || Promise.resolve()).then(run, run);
+  return gistPushPromise;
+}
+
+async function pullGistVault() {
+  const cfg = getGistConfig();
+  if (!cfg || !getActiveEncryptionKey()) return null;
   try {
-    const payload = {
-      ctr,
-      allBills,
-      memDrafts,
-      issued,
-      bizMap: { lz: B.lz.def, ksc: B.ksc.def, sg: B.sg.def },
-      retentionYears: getConfiguredRetentionYears(),
-      savedAt: Date.now()
-    };
+    const r = await fetch('https://api.github.com/gists/' + cfg.gistId + '?t=' + Date.now(), {
+      headers: {
+        Authorization: 'Bearer ' + cfg.token,
+        Accept: 'application/vnd.github+json'
+      },
+      cache: 'no-store'
+    });
+    if (!r.ok) return null;
+    const g = await r.json();
+    const fObj = g && g.files && (g.files[GIST_FILE] || Object.values(g.files)[0]);
+    if (!fObj || !fObj.content) return null;
+    const env = JSON.parse(fObj.content);
+    return await decryptPayload(env);
+  } catch (e) { return null; }
+}
+
+function buildVaultPayload() {
+  return {
+    ctr,
+    allBills,
+    memDrafts,
+    issued,
+    bizMap: { lz: B.lz.def, ksc: B.ksc.def, sg: B.sg.def },
+    retentionYears: getConfiguredRetentionYears(),
+    savedAt: Date.now()
+  };
+}
+
+function applyVaultPayload(vault, replaceBills = false) {
+  if (!vault || typeof vault !== 'object') return false;
+  if (vault.ctr) {
+    for (const k of ['lz', 'ksc', 'sg']) {
+      ctr[k] = replaceBills ? Object.assign({}, vault.ctr[k] || {}) : Object.assign(ctr[k] || {}, vault.ctr[k] || {});
+    }
+  }
+  if (vault.allBills && typeof vault.allBills === 'object') {
+    const target = replaceBills ? {} : allBills;
+    for (const no in vault.allBills) {
+      const b = vault.allBills[no];
+      if (b && !isRecordExpired(b)) target[no] = b;
+    }
+    allBills = target;
+    window.allBills = allBills;
+    rebuildIssuedFromBills();
+  }
+  if (vault.memDrafts) {
+    for (const k of ['lz', 'ksc', 'sg']) {
+      memDrafts[k] = (vault.memDrafts[k] || []).filter(dr => !isRecordExpired(dr));
+    }
+  }
+  if (vault.bizMap) {
+    for (const k in vault.bizMap) {
+      if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
+    }
+  }
+  if (vault.retentionYears) {
+    setConfiguredRetentionYears(vault.retentionYears);
+    if ($('retentionSelect')) $('retentionSelect').value = String(vault.retentionYears);
+    updateRetentionDesc();
+  }
+  return true;
+}
+
+async function saveEncryptedVault(pushCloud = true) {
+  if (!getActiveEncryptionKey()) return false;
+  try {
+    const payload = buildVaultPayload();
     const env = await encryptPayload(payload, null, 'vault', 'never', null);
     localStorage.setItem(VAULT_KEY, JSON.stringify(env));
+    if (pushCloud && isGistConfigured()) {
+      return await pushGistVault(env);
+    }
   } catch (e) {}
+  return false;
 }
 
 async function loadEncryptedVault() {
@@ -1065,106 +1151,38 @@ async function initSync() {
   }
 
   const serverEmpty = serverOk && Object.keys(allBills).length === 0 && !Object.keys(ctr.lz || {}).length && !Object.keys(ctr.ksc || {}).length && !Object.keys(ctr.sg || {}).length;
-  if ((!serverOk || serverEmpty) && vault && typeof vault === 'object') {
-    if (vault.ctr) {
-      for (const k of ['lz', 'ksc', 'sg']) {
-        ctr[k] = ctr[k] || {};
-        Object.assign(ctr[k], vault.ctr[k] || {});
-      }
-    }
-    if (vault.allBills && typeof vault.allBills === 'object') {
-      for (const no in vault.allBills) {
-        const b = vault.allBills[no];
-        if (b && !isRecordExpired(b)) allBills[no] = b;
-      }
-      window.allBills = allBills;
-      rebuildIssuedFromBills();
-    }
-    if (vault.memDrafts) {
-      for (const k of ['lz', 'ksc', 'sg']) {
-        memDrafts[k] = (vault.memDrafts[k] || []).filter(dr => !isRecordExpired(dr));
-      }
-    }
-    if (vault.bizMap) {
-      for (const k in vault.bizMap) {
-        if (B[k] && vault.bizMap[k]) Object.assign(B[k].def, vault.bizMap[k]);
-      }
-    }
-    if (vault.retentionYears) {
-      setConfiguredRetentionYears(vault.retentionYears);
-      if ($('retentionSelect')) $('retentionSelect').value = String(vault.retentionYears);
-      updateRetentionDesc();
-    }
+  if ((!serverOk || serverEmpty) && vault) {
+    applyVaultPayload(vault, false);
   }
 
   // Render local/vault state immediately without blocking on cloud requests
   if (vault || serverOk) refreshView();
   lastSyncSig = computeSyncSig();
 
-  // 2. Load from Cloud Firestore in parallel if configured
-  if (isFirebaseConfigured()) {
+  // 2. Load from Encrypted GitHub Gist Cloud if configured (zero-Firebase cross-device sync)
+  if (isGistConfigured()) {
     try {
-      await ensureAuthenticatedSession();
-      const [cloudSettings, cloudBills, cloudDrafts, cloudBiz] = await Promise.all([
-        getSettings(),
-        getBills(),
-        getDrafts(),
-        getBusinessDetails()
-      ]);
-
-      if (cloudSettings) {
-        if (cloudSettings.counters) {
-          for (const k of ['lz', 'ksc', 'sg']) {
-            ctr[k] = ctr[k] || {};
-            const sc = cloudSettings.counters[k] || {};
-            for (const y in sc) {
-              if (!ctr[k][y] || Number(sc[y]) > Number(ctr[k][y])) ctr[k][y] = sc[y];
-            }
-          }
-        }
-        if (cloudSettings.retentionYears) {
-          setConfiguredRetentionYears(cloudSettings.retentionYears);
-          if ($('retentionSelect')) $('retentionSelect').value = String(cloudSettings.retentionYears);
-          updateRetentionDesc();
-        }
+      const gistVault = await pullGistVault();
+      if (gistVault) {
+        const localAt = (vault && vault.savedAt) || 0;
+        const cloudAt = gistVault.savedAt || 0;
+        applyVaultPayload(gistVault, cloudAt >= localAt);
+        if (localAt > cloudAt) await saveEncryptedVault(true);
+        else await saveEncryptedVault(false);
+      } else if (Object.keys(allBills).length || Object.keys(ctr.lz || {}).length) {
+        await saveEncryptedVault(true);
       }
-
-      if (cloudBills && typeof cloudBills === 'object') {
-        for (const no in cloudBills) {
-          const b = cloudBills[no];
-          if (b && !isRecordExpired(b)) allBills[no] = b;
-        }
-        window.allBills = allBills;
-        rebuildIssuedFromBills();
-      }
-
-      if (cloudDrafts) {
-        for (const k of ['lz', 'ksc', 'sg']) {
-          const merged = [...(memDrafts[k] || [])];
-          for (const dr of (cloudDrafts[k] || [])) {
-            if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) merged.push(dr);
-          }
-          memDrafts[k] = merged;
-        }
-      }
-
-      if (cloudBiz) {
-        for (const k in cloudBiz) {
-          if (B[k] && cloudBiz[k]) Object.assign(B[k].def, cloudBiz[k]);
-        }
-      }
-
       cloudOk = true;
     } catch (e) {
-      console.warn('Cloud sync notice:', e.message);
+      console.warn('Gist sync notice:', e.message);
     }
   }
 
   runLocalCleanup();
-  if (serverOk || cloudOk) await saveEncryptedVault();
+  if (serverOk || cloudOk) await saveEncryptedVault(cloudOk);
   isOnline = serverOk || cloudOk;
   if (isOnline) {
-    updateSyncUI('online', serverOk && !cloudOk ? 'Saved on server (db.json)' : 'Saved online (Encrypted)');
+    updateSyncUI('online', serverOk && !cloudOk ? (isLocalServerOrigin ? 'Saved on server (db.json)' : 'Saved online (Vercel Cloud)') : 'Saved online (Encrypted)');
   } else {
     updateSyncUI('local', 'Not saved online (Local session only)');
   }
@@ -1183,7 +1201,7 @@ function computeSyncSig() {
 
 async function pullSyncUpdates() {
   if (!everUnlocked || !$('lock').hidden || !getActiveEncryptionKey() || pullSyncBusy) return;
-  if (serverApiAvailable === false && !isFirebaseConfigured()) return;
+  if (serverApiAvailable === false && !isGistConfigured()) return;
   pullSyncBusy = true;
   try {
     let updated = false;
@@ -1224,53 +1242,25 @@ async function pullSyncUpdates() {
       } catch (e) {}
     }
 
-    if (isFirebaseConfigured()) {
+    if (isGistConfigured()) {
       try {
-        await ensureAuthenticatedSession();
-        const [cloudSettings, cloudBills, cloudDrafts] = await Promise.all([
-          getSettings(),
-          getBills(),
-          getDrafts()
-        ]);
-        if (cloudSettings && cloudSettings.counters) {
-          for (const k of ['lz', 'ksc', 'sg']) {
-            ctr[k] = ctr[k] || {};
-            const sc = cloudSettings.counters[k] || {};
-            for (const y in sc) {
-              if (!ctr[k][y] || Number(sc[y]) > Number(ctr[k][y])) ctr[k][y] = sc[y];
-            }
-          }
-        }
-        if (cloudBills && typeof cloudBills === 'object') {
-          for (const no in cloudBills) {
-            const b = cloudBills[no];
-            if (b && !isRecordExpired(b)) allBills[no] = b;
-          }
-          window.allBills = allBills;
-          rebuildIssuedFromBills();
-        }
-        if (cloudDrafts) {
-          for (const k of ['lz', 'ksc', 'sg']) {
-            const merged = [...(memDrafts[k] || [])];
-            for (const dr of (cloudDrafts[k] || [])) {
-              if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) merged.push(dr);
-            }
-            memDrafts[k] = merged;
-          }
+        const gistVault = await pullGistVault();
+        if (gistVault) {
+          applyVaultPayload(gistVault, true);
+          updated = true;
         }
         cloudOk = true;
-        updated = true;
       } catch (e) {}
     }
 
     isOnline = serverOk || cloudOk;
-    updateSyncUI(isOnline ? 'online' : 'local', serverOk && !cloudOk ? 'Saved on server (db.json)' : 'Saved online (Encrypted)');
+    updateSyncUI(isOnline ? 'online' : 'local', serverOk && !cloudOk ? (isLocalServerOrigin ? 'Saved on server (db.json)' : 'Saved online (Vercel Cloud)') : 'Saved online (Encrypted)');
 
     if (updated) {
       const sig = computeSyncSig();
       if (sig !== lastSyncSig) {
         lastSyncSig = sig;
-        await saveEncryptedVault();
+        await saveEncryptedVault(false);
         if (!key) {
           if (!$('home').hidden) home();
         } else {
@@ -1303,9 +1293,8 @@ async function syncSaveBill(bData) {
   allBills[bData.no] = bData;
   window.allBills = allBills;
   liveTotal();
-  await saveEncryptedVault();
+  await saveEncryptedVault(false);
   let serverSaved = false;
-  let cloudSaved = false;
 
   try {
     const res = await apiFetch('/api/save-bill', {
@@ -1334,23 +1323,11 @@ async function syncSaveBill(bData) {
     console.warn('Server saveBill notice:', e.message);
   }
 
-  if (isFirebaseConfigured()) {
-    try {
-      const retention = getConfiguredRetentionYears();
-      const tasks = [saveBill(bData, retention)];
-      if (bData.isCounted) {
-        tasks.push(saveSettings({ counters: ctr, retentionYears: retention }).catch(()=>{}));
-      }
-      await Promise.all(tasks);
-      cloudSaved = true;
-    } catch (e) {
-      console.warn('Cloud saveBill notice:', e.message);
-    }
-  }
+  const cloudSaved = await saveEncryptedVault(true);
 
   lastSyncSig = computeSyncSig();
   isOnline = serverSaved || cloudSaved;
-  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? (serverSaved && !cloudSaved ? 'Saved on server (db.json)' : 'Saved online (Encrypted)') : 'Not saved online (Local session only)');
+  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? (serverSaved && !cloudSaved ? (isLocalServerOrigin ? 'Saved on server (db.json)' : 'Saved online (Vercel Cloud)') : 'Saved online (Encrypted)') : 'Not saved online (Local session only)');
 }
 
 function syncCountBill(k, no, y, nextCount) {
@@ -1362,16 +1339,7 @@ function syncCountBill(k, no, y, nextCount) {
         body: JSON.stringify({ key: k, no, year: y, nextCounter: nextCount })
       });
     } catch (e) {}
-    await saveEncryptedVault();
-    if (isFirebaseConfigured()) {
-      try {
-        const currSettings = (await getSettings()) || {};
-        currSettings.counters = currSettings.counters || {};
-        currSettings.counters[k] = currSettings.counters[k] || {};
-        currSettings.counters[k][y] = nextCount;
-        await saveSettings(currSettings);
-      } catch (e) {}
-    }
+    await saveEncryptedVault(true);
   })();
 }
 
@@ -1383,12 +1351,7 @@ async function syncSaveBiz(k, bData) {
       body: JSON.stringify({ key: k, biz: bData })
     });
   } catch (e) {}
-  await saveEncryptedVault();
-  if (isFirebaseConfigured()) {
-    try {
-      await saveBusinessDetails(k, bData);
-    } catch (e) {}
-  }
+  await saveEncryptedVault(true);
 }
 
 function saveCtr() {
@@ -1744,23 +1707,14 @@ async function putDr(d, onlyKey = null, onlyDraft = null, skipVault = false){
   const tasks=[];
   if(onlyKey && onlyDraft){
    tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:onlyKey,draft:onlyDraft})}).catch(()=>{}));
-   if(isFirebaseConfigured()) tasks.push(saveDraft(onlyKey, onlyDraft, getConfiguredRetentionYears()).catch(()=>{}));
   }else{
    for(const k of ['lz','ksc','sg']){
     for(const item of (d[k]||[])){
      tasks.push(apiFetch('/api/save-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,draft:item})}).catch(()=>{}));
     }
    }
-   if(isFirebaseConfigured()){
-    const retention=getConfiguredRetentionYears();
-    for(const k of ['lz','ksc','sg']){
-     for(const item of (d[k]||[])){
-      tasks.push(saveDraft(k, item, retention).catch(()=>{}));
-     }
-    }
-   }
   }
-  if(!skipVault) tasks.push(saveEncryptedVault());
+  if(!skipVault) tasks.push(saveEncryptedVault(true));
   await Promise.all(tasks);
  }catch(e){}
 }
@@ -1790,19 +1744,16 @@ async function executeDeleteDraft(payload){
  d[dk]=(d[dk]||[]).filter(z=>z.id!==dx);
  try{
   await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:dk,id:dx,no:drItem?drItem.no:''})}).catch(()=>{});
-  if(isFirebaseConfigured())await deleteDraft(dk, dx);
   if(drItem&&drItem.no){
-   if(isFirebaseConfigured())await deleteDraft(dk, drItem.no);
    if(allBills&&allBills[drItem.no]){
     delete allBills[drItem.no];
     rebuildIssuedFromBills();
     const dYr=yr();
     if(ctr[dk])ctr[dk][dYr]=maxBilledInYear(dk,dYr)+1;
     await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
-    if(isFirebaseConfigured())await deleteBill(drItem.no);
    }
   }
-  await saveEncryptedVault();
+  await saveEncryptedVault(true);
  }catch(err){}
  if(editId===dx){editId=null;editNo=null;draw()}
  liveTotal();
@@ -2455,7 +2406,6 @@ async function executeDeleteBill(no){
    }
   }
   putIssued();
-  if(isFirebaseConfigured())await deleteBill(no).catch(()=>{});
 
   let drChanged=false;
   for(const k of ['lz','ksc','sg']){
@@ -2465,12 +2415,11 @@ async function executeDeleteBill(no){
     if(memDrafts[k].length!==prevLen){
      drChanged=true;
      await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,id:no,no})}).catch(()=>{});
-     if(isFirebaseConfigured())await deleteDraft(k, no).catch(()=>{});
     }
    }
   }
   if(drChanged){
-   await putDr(memDrafts);
+   await putDr(memDrafts,null,null,true);
    renderDrafts();
   }
 
@@ -2496,14 +2445,7 @@ async function executeDeleteBill(no){
   }
   if(!ctr[delKey])ctr[delKey]={};
   ctr[delKey][delYr]=maxBilledInYear(delKey,delYr)+1;
-  if(isFirebaseConfigured()){
-   try{
-    const currSettings=(await getSettings())||{};
-    currSettings.counters=ctr;
-    await saveSettings(currSettings);
-   }catch(e){}
-  }
-  await saveEncryptedVault();
+  await saveEncryptedVault(true);
 
   if(editNo===no||editId===no||manualNo===no||$('no').value===no){
    manualNo=null;
@@ -2538,9 +2480,18 @@ function updateRetentionDesc() {
  }
 }
 
+function refreshGistSettingsUI(){
+ const cfg = getGistConfig();
+ if ($('gistIdInput')) $('gistIdInput').value = cfg ? cfg.gistId : '';
+ if ($('gistTokenInput')) $('gistTokenInput').value = cfg ? cfg.token : '';
+ if ($('gistCopyBtn')) $('gistCopyBtn').hidden = !cfg;
+ if ($('gistDisconnectBtn')) $('gistDisconnectBtn').hidden = !cfg;
+ updateSyncUI(isOnline ? 'online' : 'local');
+}
 function openSettings(){
  popToggle(false);
  updateRetentionDesc();
+ refreshGistSettingsUI();
  if ($('retentionSelect')) $('retentionSelect').value = String(getConfiguredRetentionYears());
  $('settingsModal').hidden = false;
 }
@@ -2627,27 +2578,93 @@ function renderCpmDots(val){
 }
 
 $('delBillBtn').onclick=()=>safeDeleteBill(editNo||curNo());
-if ($('fbConnectBtn')) {
- $('fbConnectBtn').addEventListener('click', async () => {
-  const raw = ($('fbConfigInput') ? $('fbConfigInput').value : '').trim();
-  if (!raw) { msg('Paste your Firebase config first'); return; }
-  const parseCfg = txt => {
-   try { return JSON.parse(txt); } catch (e) {}
-   const out = {};
-   ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].forEach(k => {
-    const m = txt.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
-    if (m) out[k] = m[1];
-   });
-   return out;
-  };
-  const cfg = parseCfg(raw);
-  if (!cfg || !cfg.apiKey || !cfg.projectId || String(cfg.apiKey).includes('YOUR_API_KEY')) {
-   msg('Invalid Firebase config: apiKey and projectId are required');
-   return;
+if ($('gistConnectBtn')) {
+ $('gistConnectBtn').addEventListener('click', async () => {
+  let rawTok = ($('gistTokenInput') ? $('gistTokenInput').value : '').trim();
+  let rawId = ($('gistIdInput') ? $('gistIdInput').value : '').trim();
+  if (!rawTok) { msg('Enter a GitHub Token or Sync Key first'); return; }
+  if (rawTok.includes('|')) {
+   const parts = rawTok.split('|');
+   rawId = parts[0].trim();
+   rawTok = parts[1].trim();
   }
-  saveFirebaseConfig(cfg);
-  msg('✓ Firebase config saved — reconnecting…');
-  setTimeout(() => location.reload(), 450);
+  const btn = $('gistConnectBtn');
+  btn.disabled = true; btn.textContent = 'Connecting…';
+  try {
+   if (!rawId) {
+    const env = await encryptPayload(buildVaultPayload(), null, 'vault', 'never', null);
+    const r = await fetch('https://api.github.com/gists', {
+     method: 'POST',
+     headers: { Authorization: 'Bearer ' + rawTok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+     body: JSON.stringify({ description: 'BillPay Encrypted Cloud Vault', public: false, files: { [GIST_FILE]: { content: JSON.stringify(env) } } })
+    });
+    if (!r.ok) throw new Error('GitHub auth failed (' + r.status + ')');
+    const created = await r.json();
+    rawId = created.id;
+   } else {
+    const chk = await fetch('https://api.github.com/gists/' + rawId, {
+     headers: { Authorization: 'Bearer ' + rawTok, Accept: 'application/vnd.github+json' }
+    });
+    if (!chk.ok) throw new Error('Could not access Gist (' + chk.status + ')');
+   }
+   saveGistConfig(rawTok, rawId);
+   refreshGistSettingsUI();
+   await initSync();
+   msg('✓ Cloud Gist connected & synced!');
+  } catch (e) {
+   msg('Cloud connect error: ' + (e.message || 'Check token & gist scope'));
+  } finally {
+   btn.disabled = false; btn.textContent = 'Save & Connect Cloud';
+  }
+ });
+}
+if ($('gistCopyBtn')) {
+ $('gistCopyBtn').addEventListener('click', async () => {
+  const cfg = getGistConfig();
+  if (!cfg) return;
+  const syncKey = cfg.gistId + '|' + cfg.token;
+  try { await navigator.clipboard.writeText(syncKey); msg('✓ Sync Key copied — paste it into GitHub Token on your other device'); }
+  catch (e) { prompt('Copy your Sync Key for other devices:', syncKey); }
+ });
+}
+if ($('gistDisconnectBtn')) {
+ $('gistDisconnectBtn').addEventListener('click', () => {
+  clearGistConfig();
+  refreshGistSettingsUI();
+  updateSyncUI(serverApiAvailable === true ? 'online' : 'local');
+  msg('Cloud Gist disconnected');
+ });
+}
+if ($('btnExportBackup')) {
+ $('btnExportBackup').addEventListener('click', async () => {
+  if (!getActiveEncryptionKey()) return;
+  const env = await encryptPayload(buildVaultPayload(), null, 'vault', 'never', null);
+  const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'), u = URL.createObjectURL(blob);
+  a.href = u; a.download = 'billpay-encrypted-backup-' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 15000);
+  msg('✓ Encrypted backup downloaded');
+ });
+}
+if ($('btnImportBackup') && $('importBackupFile')) {
+ $('btnImportBackup').addEventListener('click', () => $('importBackupFile').click());
+ $('importBackupFile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+   const env = JSON.parse(await file.text());
+   const vault = await decryptPayload(env);
+   applyVaultPayload(vault, false);
+   runLocalCleanup();
+   await saveEncryptedVault(true);
+   if (key && B[key]) { draw(); renderDrafts(); } else home();
+   if ($('cal') && !$('cal').hidden) renderCal(0);
+   msg('✓ Encrypted backup restored');
+  } catch (err) {
+   msg('Import failed: invalid backup or wrong PIN');
+  }
  });
 }
 $('openSettingsBtn').addEventListener('click', openSettings);
@@ -2763,9 +2780,8 @@ async function handleConfirmAction(){
     manualNo = null;
     editId = null;
     editNo = null;
-    if (isFirebaseConfigured()) await resetCloudCounters().catch(()=>{});
     try { await apiFetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
-    await saveEncryptedVault();
+    await saveEncryptedVault(true);
     if (key && B[key]) {
      resetForm();
      $('no').value = num(key, yNow);
@@ -2792,8 +2808,8 @@ async function handleConfirmAction(){
       sessionStorage.removeItem(k);
      });
     } catch(e){}
-    if (isFirebaseConfigured()) await resetAllCloudData().catch(()=>{});
     try { await apiFetch('/api/reset-all', { method: 'POST' }); } catch(e){}
+    if (isGistConfigured()) await saveEncryptedVault(true);
     manualNo = null;
     editId = null;
     editNo = null;
@@ -2820,13 +2836,8 @@ async function handleConfirmAction(){
      b.expiresAt = calculateExpirationDate(bDate, val);
     }
     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
-    await saveEncryptedVault();
+    await saveEncryptedVault(true);
     try { await apiFetch('/api/save-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionYears: val }) }); } catch(e){}
-    if (isFirebaseConfigured()) {
-     saveSettings({ retentionYears: val }).catch(err => {
-      console.warn('saveSettings notice:', err.message);
-     });
-    }
    } else if (pendingSettingsAction === 'deleteBill') {
     const billNo = pendingSettingsPayload;
     closeConfirmModal();
@@ -2843,7 +2854,6 @@ async function handleConfirmAction(){
      btn.textContent = 'Sweeping…';
     }
     try {
-     const purgedCloud = isFirebaseConfigured() ? await sweepExpiredRecords() : 0;
      let purgedServer = 0;
      try {
       const swRes = await apiFetch('/api/sweep-expired', { method: 'POST' });
@@ -2866,11 +2876,11 @@ async function handleConfirmAction(){
        purgedRAM += (before - memDrafts[k].length);
       }
      }
-     await saveEncryptedVault();
+     await saveEncryptedVault(true);
      if(key&&B[key])draw();else home();
      renderDrafts();
      if ($('cal') && !$('cal').hidden) renderCal(0);
-     msg(`✓ Expiration sweep done: ${purgedCloud} cloud, ${purgedServer} server, ${purgedRAM} session records purged`);
+     msg(`✓ Expiration sweep done: ${purgedServer} server, ${purgedRAM} session records purged`);
     } catch(err) {
      msg('Sweep notice: ' + (err.message || 'Complete'));
     } finally {
