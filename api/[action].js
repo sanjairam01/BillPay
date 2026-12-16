@@ -126,7 +126,7 @@ function cleanupData(data, skipCounterRecompute = false) {
     if (!skipCounterRecompute) {
       for (const y in activeCounts[k]) {
         const nextC = activeCounts[k][y] + 1;
-        if (!data.counters[k][y] || nextC > data.counters[k][y]) data.counters[k][y] = nextC;
+        if (!data.counters[k][y]) data.counters[k][y] = nextC;
       }
     }
   }
@@ -258,18 +258,28 @@ module.exports = async function handler(req, res) {
       if (data.drafts && data.drafts[key]) {
         data.drafts[key] = data.drafts[key].filter(d => d.id !== id);
       }
-      if (no && data.bills && data.bills[no]) delete data.bills[no];
-      const clean = await saveData(backend, data);
+      if (no && data.bills) {
+        const targetUp = String(no).toUpperCase();
+        for (const kNo of Object.keys(data.bills)) {
+          if (String(kNo).toUpperCase() === targetUp) delete data.bills[kNo];
+        }
+      }
+      const clean = await saveData(backend, data, true);
       return res.status(200).json({ ok: true, counters: clean.counters });
     }
 
     if (action === 'delete-bill' && req.method === 'POST') {
       const { no } = body;
       const data = await loadData(backend);
-      if (no && data.bills && data.bills[no]) delete data.bills[no];
-      if (no && data.drafts) {
+      const targetUp = no ? String(no).toUpperCase() : '';
+      if (targetUp && data.bills) {
+        for (const kNo of Object.keys(data.bills)) {
+          if (String(kNo).toUpperCase() === targetUp) delete data.bills[kNo];
+        }
+      }
+      if (targetUp && data.drafts) {
         for (const k of ['lz', 'ksc', 'sg']) {
-          if (data.drafts[k]) data.drafts[k] = data.drafts[k].filter(d => d.no !== no && d.id !== no);
+          if (data.drafts[k]) data.drafts[k] = data.drafts[k].filter(d => String(d.no || '').toUpperCase() !== targetUp && String(d.id || '').toUpperCase() !== targetUp);
         }
       }
       const delKey = no && (no.includes('KSC') ? 'ksc' : no.includes('SG') ? 'sg' : 'lz');

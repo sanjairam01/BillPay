@@ -69,6 +69,8 @@ body.locked .home,body.locked .wrap{filter:blur(14px);pointer-events:none;user-s
 @media print{#lock{display:none!important}}
 .bar{flex-wrap:wrap}.bar button{flex:1 1 30%}.bar #next{flex-basis:100%}
 .msg{flex-basis:100%;font-size:13px;font-weight:600;color:var(--ac);text-align:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:220;padding:10px 16px;border-radius:999px;background:color-mix(in srgb,var(--card) 96%,transparent);color:var(--tx);border:1px solid color-mix(in srgb,var(--ac) 35%,var(--bd));box-shadow:0 12px 32px rgba(0,0,0,.28);font-size:13px;font-weight:600;max-width:calc(100vw - 28px);text-align:center;animation:pop .25s ease}
+@media print{.toast{display:none!important}}
 .dr{display:flex;align-items:center;gap:8px;padding:9px 10px;margin:6px 0;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
 .dr .i{flex:1;min-width:0}.dr b{display:block}.dr small{display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dr button{padding:6px 10px;font-size:13px}
@@ -508,6 +510,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
 <div class="isl" id="isl" role="button" tabindex="0" aria-expanded="false" aria-label="Open clock"><svg class="sr" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" class="fr"/><circle class="arc" cx="12" cy="12" r="10" pathLength="60"/><line class="tk" x1="12" y1="3" x2="12" y2="4.8"/><line class="tk" x1="12" y1="19.2" x2="12" y2="21"/><line class="tk" x1="3" y1="12" x2="4.8" y2="12"/><line class="tk" x1="19.2" y1="12" x2="21" y2="12"/><line class="hH" x1="12" y1="12" x2="12" y2="7"/><line class="hM" x1="12" y1="12" x2="12" y2="4.5"/><line class="hS" x1="12" y1="13.5" x2="12" y2="3"/><circle cx="12" cy="12" r="1.3" class="cp"/></svg><b id="ct"></b><small id="ap"></small></div>
 <div class="pop" id="pop" hidden><svg class="face" id="face2" viewBox="0 0 200 200"></svg><div class="pdt" id="pd"></div><div class="pr"><span>Day progress</span><b id="dp"></b></div><div class="bar2"><i id="dpb"></i></div><div class="pr"><span>Auto-lock in</span><b id="al"></b></div><button type="button" class="clk-settings-btn" id="openSettingsBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span>Settings & System</span></button></div></div>
 
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 <div id="settingsModal" hidden>
  <div class="sm-card" role="dialog" aria-label="System Settings">
   <div class="sm-head">
@@ -1192,6 +1195,8 @@ async function initSync() {
 }
 
 let pullSyncBusy = false;
+let writeSyncBusy = 0;
+let syncEpoch = 0;
 let lastSyncSig = '';
 function computeSyncSig() {
   const billCount = Object.keys(allBills || {}).length;
@@ -1201,13 +1206,16 @@ function computeSyncSig() {
 }
 
 async function pullSyncUpdates() {
-  if (!everUnlocked || !$('lock').hidden || !getActiveEncryptionKey() || pullSyncBusy) return;
+  if (!everUnlocked || !$('lock').hidden || !getActiveEncryptionKey() || pullSyncBusy || writeSyncBusy > 0) return;
   if (serverApiAvailable === false && !isGistConfigured()) return;
   pullSyncBusy = true;
+  const myEpoch = syncEpoch;
   try {
     let updated = false;
     let serverOk = false;
     let cloudOk = false;
+    let srvData = null;
+    let gistVault = null;
 
     if (serverApiAvailable !== false) {
       try {
@@ -1215,29 +1223,8 @@ async function pullSyncUpdates() {
         if (res && res.ok) {
           const json = await res.json().catch(() => null);
           if (json && json.ok && json.data) {
-            const d = json.data;
-            if (d.counters) {
-              for (const k of ['lz', 'ksc', 'sg']) {
-                ctr[k] = d.counters[k] ? Object.assign({}, d.counters[k]) : {};
-              }
-            }
-            if (d.bills && typeof d.bills === 'object') {
-              const nextBills = {};
-              for (const no in d.bills) {
-                const b = d.bills[no];
-                if (b && !isRecordExpired(b)) nextBills[no] = b;
-              }
-              allBills = nextBills;
-              window.allBills = allBills;
-              rebuildIssuedFromBills();
-            }
-            if (d.drafts) {
-              for (const k of ['lz', 'ksc', 'sg']) {
-                memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
-              }
-            }
+            srvData = json.data;
             serverOk = true;
-            updated = true;
           }
         }
       } catch (e) {}
@@ -1245,13 +1232,42 @@ async function pullSyncUpdates() {
 
     if (isGistConfigured()) {
       try {
-        const gistVault = await pullGistVault();
-        if (gistVault) {
-          applyVaultPayload(gistVault, true);
-          updated = true;
-        }
+        gistVault = await pullGistVault();
         cloudOk = true;
       } catch (e) {}
+    }
+
+    // Abort applying if a local write started/finished while this read was in flight
+    if (writeSyncBusy > 0 || myEpoch !== syncEpoch) return;
+
+    if (srvData) {
+      const d = srvData;
+      if (d.counters) {
+        for (const k of ['lz', 'ksc', 'sg']) {
+          ctr[k] = d.counters[k] ? Object.assign({}, d.counters[k]) : {};
+        }
+      }
+      if (d.bills && typeof d.bills === 'object') {
+        const nextBills = {};
+        for (const no in d.bills) {
+          const b = d.bills[no];
+          if (b && !isRecordExpired(b)) nextBills[no] = b;
+        }
+        allBills = nextBills;
+        window.allBills = allBills;
+        rebuildIssuedFromBills();
+      }
+      if (d.drafts) {
+        for (const k of ['lz', 'ksc', 'sg']) {
+          memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
+        }
+      }
+      updated = true;
+    }
+
+    if (gistVault) {
+      applyVaultPayload(gistVault, true);
+      updated = true;
     }
 
     isOnline = serverOk || cloudOk;
@@ -1263,7 +1279,7 @@ async function pullSyncUpdates() {
         lastSyncSig = sig;
         await saveEncryptedVault(false);
         if (!key) {
-          if (!$('home').hidden) home();
+          if (!$('home').hidden) home(false);
         } else {
           if (document.activeElement !== $('no') && !editNo && !manualNo) {
             draw();
@@ -1285,54 +1301,60 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) pull
 setInterval(() => { if (!document.hidden) pullSyncUpdates(); }, 5000);
 
 async function syncSaveBill(bData) {
-  const retention = getConfiguredRetentionYears();
-  const billDate = (bData.f && bData.f.date) ? bData.f.date : new Date().toISOString();
-  if (bData.expiresAt === undefined) {
-    bData.retentionYears = retention;
-    bData.expiresAt = calculateExpirationDate(billDate, retention);
-  }
-  allBills[bData.no] = bData;
-  window.allBills = allBills;
-  liveTotal();
-  await saveEncryptedVault(false);
-  let serverSaved = false;
-
+  writeSyncBusy++; syncEpoch++;
   try {
-    const res = await apiFetch('/api/save-bill', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        key: bData.key,
-        no: bData.no,
-        year: bData.year,
-        expiresAt: bData.expiresAt,
-        isDraft: !bData.isCounted,
-        isCounted: !!bData.isCounted,
-        f: bData.f
-      })
-    });
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.ok) {
-        serverSaved = true;
-        if (json.counters && json.counters[bData.key]) {
-          Object.assign(ctr[bData.key] = ctr[bData.key] || {}, json.counters[bData.key]);
+    const retention = getConfiguredRetentionYears();
+    const billDate = (bData.f && bData.f.date) ? bData.f.date : new Date().toISOString();
+    if (bData.expiresAt === undefined) {
+      bData.retentionYears = retention;
+      bData.expiresAt = calculateExpirationDate(billDate, retention);
+    }
+    allBills[bData.no] = bData;
+    window.allBills = allBills;
+    liveTotal();
+    await saveEncryptedVault(false);
+    let serverSaved = false;
+
+    try {
+      const res = await apiFetch('/api/save-bill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: bData.key,
+          no: bData.no,
+          year: bData.year,
+          expiresAt: bData.expiresAt,
+          isDraft: !bData.isCounted,
+          isCounted: !!bData.isCounted,
+          f: bData.f
+        })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok) {
+          serverSaved = true;
+          if (json.counters && json.counters[bData.key]) {
+            Object.assign(ctr[bData.key] = ctr[bData.key] || {}, json.counters[bData.key]);
+          }
         }
       }
+    } catch (e) {
+      console.warn('Server saveBill notice:', e.message);
     }
-  } catch (e) {
-    console.warn('Server saveBill notice:', e.message);
+
+    const cloudSaved = await saveEncryptedVault(true);
+
+    lastSyncSig = computeSyncSig();
+    isOnline = serverSaved || cloudSaved;
+    updateSyncUI(isOnline ? 'online' : 'local', isOnline ? (serverSaved && !cloudSaved ? (isLocalServerOrigin ? 'Saved on server (db.json)' : 'Saved online (Vercel Cloud)') : 'Saved online (Encrypted)') : 'Not saved online (Local session only)');
+  } finally {
+    writeSyncBusy--;
   }
-
-  const cloudSaved = await saveEncryptedVault(true);
-
-  lastSyncSig = computeSyncSig();
-  isOnline = serverSaved || cloudSaved;
-  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? (serverSaved && !cloudSaved ? (isLocalServerOrigin ? 'Saved on server (db.json)' : 'Saved online (Vercel Cloud)') : 'Saved online (Encrypted)') : 'Not saved online (Local session only)');
 }
 
 function syncCountBill(k, no, y, nextCount) {
   (async () => {
+    writeSyncBusy++; syncEpoch++;
     try {
       await apiFetch('/api/count-bill', {
         method: 'POST',
@@ -1340,11 +1362,16 @@ function syncCountBill(k, no, y, nextCount) {
         body: JSON.stringify({ key: k, no, year: y, nextCounter: nextCount })
       });
     } catch (e) {}
-    await saveEncryptedVault(true);
+    finally {
+      await saveEncryptedVault(true);
+      lastSyncSig = computeSyncSig();
+      writeSyncBusy--;
+    }
   })();
 }
 
 async function syncSaveBiz(k, bData) {
+  writeSyncBusy++; syncEpoch++;
   try {
     await apiFetch('/api/save-biz', {
       method: 'POST',
@@ -1352,7 +1379,11 @@ async function syncSaveBiz(k, bData) {
       body: JSON.stringify({ key: k, biz: bData })
     });
   } catch (e) {}
-  await saveEncryptedVault(true);
+  finally {
+    await saveEncryptedVault(true);
+    lastSyncSig = computeSyncSig();
+    writeSyncBusy--;
+  }
 }
 
 function saveCtr() {
@@ -1438,9 +1469,9 @@ function totals(k){
  const cy=String(nowYear());
  return `<div>${cy} = <b class="cu">${issuedN(k,cy)}</b></div>`;
 }
-function home(){
- const tot=Object.keys(B).reduce((s,k)=>s+cnt(k,nowYear())-1,0);
- $('cards').innerHTML=Object.keys(B).map(k=>`<a class="bc" href="#${k}"><img alt="" src="${B[k].logo}"><div class="n">${esc(B[k].name)}</div><div class="s">${esc(B[k].sub)}</div><div class="x">Next bill no: <b>${num(k,nowYear())}</b></div><div class="tb"><div class="x">TOTAL BILLS</div>${totals(k)}</div><div class="go">Create bill <i>→</i></div></a>`).join('');countUp();
+function home(animate = true){
+ $('cards').innerHTML=Object.keys(B).map(k=>`<a class="bc" href="#${k}"><img alt="" src="${B[k].logo}"><div class="n">${esc(B[k].name)}</div><div class="s">${esc(B[k].sub)}</div><div class="x">Next bill no: <b>${num(k,nowYear())}</b></div><div class="tb"><div class="x">TOTAL BILLS</div>${totals(k)}</div><div class="go">Create bill <i>→</i></div></a>`).join('');
+ if(animate)countUp();
 }
 function resetForm(){
  $('date').value=todayStr();curYr=yr();$('cid').value=defCid($('date').value);$('gstOn').checked=false;$('accOn').checked=false;$('disOn').checked=false;$('disVal').value=0;$('gstRate').value=18;syncOpt();$('to').value='';$('cm').value='';$('by').value='SUJITH P';
@@ -1704,6 +1735,7 @@ $('print').onclick=async()=>{
 const WEEK=7*864e5;
 async function putDr(d, onlyKey = null, onlyDraft = null, skipVault = false){
  memDrafts=d;
+ writeSyncBusy++; syncEpoch++;
  try{
   const tasks=[];
   if(onlyKey && onlyDraft){
@@ -1717,7 +1749,9 @@ async function putDr(d, onlyKey = null, onlyDraft = null, skipVault = false){
   }
   if(!skipVault) tasks.push(saveEncryptedVault(true));
   await Promise.all(tasks);
+  lastSyncSig=computeSyncSig();
  }catch(e){}
+ finally{writeSyncBusy--;}
 }
 function getDr(){
  const n=Date.now();let ch=false;
@@ -1731,7 +1765,12 @@ function getDr(){
 }
 function snap(){return{date:$('date').value,cid:$('cid').value,to:$('to').value,cm:$('cm').value,by:$('by').value,items:JSON.parse(JSON.stringify(items)),gstOn:$('gstOn').checked,gstRate:$('gstRate').value,disOn:$('disOn').checked,disVal:$('disVal').value,disType:$('disType').value,accOn:$('accOn').checked}}
 function calcTotal(f){let t=0;f.items.forEach(x=>t+=Number(x.a)||0);let c=t;if(f.disOn){const v=Number(f.disVal)||0;c-=Math.min(Math.max(f.disType==='p'?t*v/100:v,0),t)}if(f.gstOn)c+=c*(Number(f.gstRate)||0)/100;return c}
-let mt;function msg(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(mt);mt=setTimeout(()=>m.hidden=true,3500)}
+let mt;function msg(t){
+ const m=$('msg'),toast=$('toast'),inApp=$('app')&&!$('app').hidden&&(!$('cal')||$('cal').hidden)&&(!$('settingsModal')||$('settingsModal').hidden);
+ if(m&&inApp){m.textContent=t;m.hidden=false;}else if(m){m.hidden=true;}
+ if(toast&&!inApp){toast.textContent=t;toast.hidden=false;}else if(toast){toast.hidden=true;}
+ clearTimeout(mt);mt=setTimeout(()=>{if(m)m.hidden=true;if(toast)toast.hidden=true;},3500);
+}
 function renderDrafts(){
  const l=(getDr()[key]||[]).slice().sort((a,b)=>b.at-a.at),n=Date.now();
  $('draftsSec').hidden=!l.length;
@@ -1743,19 +1782,25 @@ async function executeDeleteDraft(payload){
  const dk=payload.key,dx=payload.id,row=payload.row,d=getDr();
  const drItem=(d[dk]||[]).find(z=>z.id===dx);
  d[dk]=(d[dk]||[]).filter(z=>z.id!==dx);
+ writeSyncBusy++; syncEpoch++;
  try{
-  await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:dk,id:dx,no:drItem?drItem.no:''})}).catch(()=>{});
-  if(drItem&&drItem.no){
-   if(allBills&&allBills[drItem.no]){
-    delete allBills[drItem.no];
-    rebuildIssuedFromBills();
-    const dYr=yr();
-    if(ctr[dk])ctr[dk][dYr]=maxBilledInYear(dk,dYr)+1;
-    await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
+  const hasSavedBill=!!(drItem&&drItem.no&&allBills&&Object.keys(allBills).some(kNo=>String(kNo).toUpperCase()===String(drItem.no).toUpperCase()));
+  if(hasSavedBill){
+   const targetUp=String(drItem.no).toUpperCase();
+   for(const kNo of Object.keys(allBills)){
+    if(String(kNo).toUpperCase()===targetUp)delete allBills[kNo];
    }
+   rebuildIssuedFromBills();
+   const dYr=yr();
+   if(ctr[dk])ctr[dk][dYr]=maxBilledInYear(dk,dYr)+1;
+   await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
+  }else{
+   await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:dk,id:dx,no:drItem?drItem.no:''})}).catch(()=>{});
   }
   await saveEncryptedVault(true);
+  lastSyncSig=computeSyncSig();
  }catch(err){}
+ finally{writeSyncBusy--;}
  if(editId===dx){editId=null;editNo=null;draw()}
  liveTotal();
  if(row&&!RM){row.classList.add('gone');setTimeout(renderDrafts,260)}else renderDrafts();
@@ -2395,36 +2440,30 @@ function safeDeleteBill(no){
 
 async function executeDeleteBill(no){
  if(!no)return;
+ writeSyncBusy++; syncEpoch++;
  try{
-  if(allBills&&allBills[no]){
-   delete allBills[no];
+  const targetUp=String(no).toUpperCase();
+  if(allBills){
+   for(const kNo of Object.keys(allBills)){
+    if(String(kNo).toUpperCase()===targetUp)delete allBills[kNo];
+   }
   }
   for (const k in issued) {
    for (const y in issued[k]) {
     if (Array.isArray(issued[k][y])) {
-     issued[k][y] = issued[k][y].filter(item => String(item).toUpperCase() !== String(no).toUpperCase());
+     issued[k][y] = issued[k][y].filter(item => String(item).toUpperCase() !== targetUp);
     }
    }
   }
   putIssued();
 
-  let drChanged=false;
   for(const k of ['lz','ksc','sg']){
    if(memDrafts[k]){
-    const prevLen=memDrafts[k].length;
-    memDrafts[k]=memDrafts[k].filter(d=>d.no!==no&&d.id!==no);
-    if(memDrafts[k].length!==prevLen){
-     drChanged=true;
-     await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,id:no,no})}).catch(()=>{});
-    }
+    memDrafts[k]=memDrafts[k].filter(d=>String(d.no||'').toUpperCase()!==targetUp&&String(d.id||'').toUpperCase()!==targetUp);
    }
   }
-  if(drChanged){
-   await putDr(memDrafts,null,null,true);
-   renderDrafts();
-  }
 
-  const delKey=(no.includes('KSC')?'ksc':no.includes('SG')?'sg':'lz');
+  const delKey=(targetUp.includes('KSC')?'ksc':targetUp.includes('SG')?'sg':'lz');
   const delYr=(no.match(/^(\d{4})/)||[])[1]||String(nowYear());
   try{
    const res=await apiFetch('/api/delete-bill',{
@@ -2447,8 +2486,9 @@ async function executeDeleteBill(no){
   if(!ctr[delKey])ctr[delKey]={};
   ctr[delKey][delYr]=maxBilledInYear(delKey,delYr)+1;
   await saveEncryptedVault(true);
+  lastSyncSig=computeSyncSig();
 
-  if(editNo===no||editId===no||manualNo===no||$('no').value===no){
+  if((editNo&&String(editNo).toUpperCase()===targetUp)||(editId&&String(editId).toUpperCase()===targetUp)||(manualNo&&String(manualNo).toUpperCase()===targetUp)||($('no')&&String($('no').value).toUpperCase()===targetUp)){
    manualNo=null;
    editId=null;
    editNo=null;
@@ -2463,6 +2503,8 @@ async function executeDeleteBill(no){
   msg('✓ Bill '+no+' safely deleted');
  }catch(err){
   msg('Delete error: '+(err.message||'Action failed'));
+ }finally{
+  writeSyncBusy--;
  }
 }
 
@@ -2741,170 +2783,182 @@ $('cpmConfirmBtn').addEventListener('click', () => {
  handleConfirmAction();
 });
 
+let cpmBusy = false;
 async function handleConfirmAction(){
  clearTimeout(cpmAutoTimer);
  cpmAutoTimer = null;
+ if(cpmBusy)return;
  const st=getLockGuardState();
  if(st.locked){lockNow();return;}
  const pin = $('cpmPinInput').value.trim();
  if (pin.length !== 4) return;
+ cpmBusy = true;
  $('cpmConfirmBtn').disabled = true;
  const originalTxt = $('cpmConfirmBtn').textContent;
  $('cpmConfirmBtn').textContent = 'Verifying…';
 
- // Verify password using zero-knowledge hash without wiping active encryption key on typo
- const valid = checkAuthPin(pin);
- if (valid && !getActiveEncryptionKey()) {
-  await verifyAndUnlock(pin);
- }
- if (!valid) {
-  const res=recordFailedPinAttempt();
-  $('cpmConfirmBtn').textContent = originalTxt;
-  if(res.lockedUntil>Date.now()){
-   closeConfirmModal();
-   closeSettings();
-   lockNow();
+ try {
+  // Verify password using zero-knowledge hash without wiping active encryption key on typo
+  const valid = checkAuthPin(pin);
+  if (valid && !getActiveEncryptionKey()) {
+   await verifyAndUnlock(pin);
+  }
+  if (!valid) {
+   const res=recordFailedPinAttempt();
+   $('cpmConfirmBtn').textContent = originalTxt;
+   if(res.lockedUntil>Date.now()){
+    closeConfirmModal();
+    closeSettings();
+    lockNow();
+    return;
+   }
+   $('cpmErr').textContent = `Incorrect PIN · ${res.remaining} attempt${res.remaining===1?'':'s'} left.`;
+   $('cpmErr').hidden = false;
+   $('cpmCard').classList.remove('shake');
+   void $('cpmCard').offsetWidth;
+   $('cpmCard').classList.add('shake');
+   if (navigator.vibrate) navigator.vibrate(140);
+   $('cpmPinInput').value = '';
+   renderCpmDots('');
+   $('cpmPinInput').focus();
    return;
   }
-  $('cpmErr').textContent = `Incorrect PIN · ${res.remaining} attempt${res.remaining===1?'':'s'} left.`;
-  $('cpmErr').hidden = false;
-  $('cpmCard').classList.remove('shake');
-  void $('cpmCard').offsetWidth;
-  $('cpmCard').classList.add('shake');
-  if (navigator.vibrate) navigator.vibrate(140);
-  $('cpmPinInput').value = '';
-  renderCpmDots('');
-  $('cpmPinInput').focus();
-  return;
- }
- resetPinAttempts();
+  resetPinAttempts();
 
- // Authorization confirmed! Execute selected reset:
- try {
-  if (pendingSettingsAction === 'counters') {
-    // Reset bill counters back to 1
-    const yNow = key ? yr() : String(nowYear());
-    for (const k of ['lz', 'ksc', 'sg']) {
-     ctr[k] = { [yNow]: 1 };
-    }
-    issued = { lz: {}, ksc: {}, sg: {} };
-    putIssued();
-    manualNo = null;
-    editId = null;
-    editNo = null;
-    try { await apiFetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
-    await saveEncryptedVault(true);
-    if (key && B[key]) {
-     resetForm();
-     $('no').value = num(key, yNow);
-     draw();
-    }
-    if (!location.hash || location.hash === '#' || !key) home();
-    closeConfirmModal();
-    closeSettings();
-    msg('✓ Bill numbering sequence successfully reset to 1');
-   } else if (pendingSettingsAction === 'all') {
-    // Reset all data completely
-    allBills = {};
-    window.allBills = {};
-    memDrafts = { lz: [], ksc: [], sg: [] };
-    const yNow = key ? yr() : String(nowYear());
-    for (const k of ['lz', 'ksc', 'sg']) {
-     ctr[k] = { [yNow]: 1 };
-    }
-    issued = { lz: {}, ksc: {}, sg: {} };
-    putIssued();
-    try {
-     [VAULT_KEY, 'bill_all_records_v1', 'bill_drafts_v1', 'bill_counters_v2', 'bill_issued_v1', 'lenzora_bill_counters', 'biz_lz', 'biz_ksc', 'biz_sg', 'biz_enc_lz', 'biz_enc_ksc', 'biz_enc_sg', 'bill_reset_v3'].forEach(k => {
-      localStorage.removeItem(k);
-      sessionStorage.removeItem(k);
-     });
-    } catch(e){}
-    try { await apiFetch('/api/reset-all', { method: 'POST' }); } catch(e){}
-    if (isGistConfigured()) await saveEncryptedVault(true);
-    manualNo = null;
-    editId = null;
-    editNo = null;
-    if (key && B[key]) {
-     resetForm();
-     $('no').value = num(key, yNow);
-     draw();
-    }
-    renderDrafts();
-    if (!location.hash || location.hash === '#' || !key) home();
-    closeConfirmModal();
-    closeSettings();
-    msg('✓ All billing data successfully wiped and reset');
-   } else if (pendingSettingsAction === 'retention') {
-    const val = pendingSettingsPayload;
-    closeConfirmModal();
-    setConfiguredRetentionYears(val);
-    updateRetentionDesc();
-    for (const no in allBills) {
-     const b = allBills[no];
-     if (!b) continue;
-     const bDate = (b.f && b.f.date) ? b.f.date : new Date(b.at || Date.now()).toISOString();
-     b.retentionYears = val;
-     b.expiresAt = calculateExpirationDate(bDate, val);
-    }
-    msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
-    await saveEncryptedVault(true);
-    try { await apiFetch('/api/save-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionYears: val }) }); } catch(e){}
-   } else if (pendingSettingsAction === 'deleteBill') {
-    const billNo = pendingSettingsPayload;
-    closeConfirmModal();
-    await executeDeleteBill(billNo);
-   } else if (pendingSettingsAction === 'deleteDraft') {
-    const draftPayload = pendingSettingsPayload;
-    closeConfirmModal();
-    await executeDeleteDraft(draftPayload);
-   } else if (pendingSettingsAction === 'sweep') {
-    closeConfirmModal();
-    const btn = $('btnSweepExpired');
-    if (btn) {
-     btn.disabled = true;
-     btn.textContent = 'Sweeping…';
-    }
-    try {
-     let purgedServer = 0;
-     try {
-      const swRes = await apiFetch('/api/sweep-expired', { method: 'POST' });
-      if (swRes && swRes.ok) {
-       const swJson = await swRes.json().catch(() => null);
-       if (swJson && swJson.purged) purgedServer = swJson.purged;
-      }
-     } catch (e) {}
-     let purgedRAM = 0;
-     for (const no in allBills) {
-      if (isRecordExpired(allBills[no])) {
-       delete allBills[no];
-       purgedRAM++;
-      }
-     }
+  // Authorization confirmed! Execute selected action:
+  writeSyncBusy++; syncEpoch++;
+  try {
+   if (pendingSettingsAction === 'counters') {
+     const yNow = key ? yr() : String(nowYear());
      for (const k of ['lz', 'ksc', 'sg']) {
-      if (memDrafts[k]) {
-       const before = memDrafts[k].length;
-       memDrafts[k] = memDrafts[k].filter(d => !isRecordExpired(d));
-       purgedRAM += (before - memDrafts[k].length);
+      ctr[k] = { [yNow]: 1 };
+     }
+     issued = { lz: {}, ksc: {}, sg: {} };
+     putIssued();
+     manualNo = null;
+     editId = null;
+     editNo = null;
+     try { await apiFetch('/api/reset-counters', { method: 'POST' }); } catch(e){}
+     await saveEncryptedVault(true);
+     lastSyncSig = computeSyncSig();
+     if (key && B[key]) {
+      resetForm();
+      $('no').value = num(key, yNow);
+      draw();
+     }
+     if (!location.hash || location.hash === '#' || !key) home();
+     closeConfirmModal();
+     closeSettings();
+     msg('✓ Bill numbering sequence successfully reset to 1');
+    } else if (pendingSettingsAction === 'all') {
+     allBills = {};
+     window.allBills = {};
+     memDrafts = { lz: [], ksc: [], sg: [] };
+     const yNow = key ? yr() : String(nowYear());
+     for (const k of ['lz', 'ksc', 'sg']) {
+      ctr[k] = { [yNow]: 1 };
+     }
+     issued = { lz: {}, ksc: {}, sg: {} };
+     putIssued();
+     try {
+      [VAULT_KEY, 'bill_all_records_v1', 'bill_drafts_v1', 'bill_counters_v2', 'bill_issued_v1', 'lenzora_bill_counters', 'biz_lz', 'biz_ksc', 'biz_sg', 'biz_enc_lz', 'biz_enc_ksc', 'biz_enc_sg', 'bill_reset_v3'].forEach(k => {
+       localStorage.removeItem(k);
+       sessionStorage.removeItem(k);
+      });
+     } catch(e){}
+     try { await apiFetch('/api/reset-all', { method: 'POST' }); } catch(e){}
+     if (isGistConfigured()) await saveEncryptedVault(true);
+     lastSyncSig = computeSyncSig();
+     manualNo = null;
+     editId = null;
+     editNo = null;
+     if (key && B[key]) {
+      resetForm();
+      $('no').value = num(key, yNow);
+      draw();
+     }
+     renderDrafts();
+     if (!location.hash || location.hash === '#' || !key) home();
+     closeConfirmModal();
+     closeSettings();
+     msg('✓ All billing data successfully wiped and reset');
+    } else if (pendingSettingsAction === 'retention') {
+     const val = pendingSettingsPayload;
+     closeConfirmModal();
+     setConfiguredRetentionYears(val);
+     updateRetentionDesc();
+     for (const no in allBills) {
+      const b = allBills[no];
+      if (!b) continue;
+      const bDate = (b.f && b.f.date) ? b.f.date : new Date(b.at || Date.now()).toISOString();
+      b.retentionYears = val;
+      b.expiresAt = calculateExpirationDate(bDate, val);
+     }
+     msg('✓ Retention period updated: ' + (val === 'never' ? 'Never Expire' : val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day'));
+     await saveEncryptedVault(true);
+     lastSyncSig = computeSyncSig();
+     try { await apiFetch('/api/save-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionYears: val }) }); } catch(e){}
+    } else if (pendingSettingsAction === 'deleteBill') {
+     const billNo = pendingSettingsPayload;
+     closeConfirmModal();
+     await executeDeleteBill(billNo);
+    } else if (pendingSettingsAction === 'deleteDraft') {
+     const draftPayload = pendingSettingsPayload;
+     closeConfirmModal();
+     await executeDeleteDraft(draftPayload);
+    } else if (pendingSettingsAction === 'sweep') {
+     closeConfirmModal();
+     const btn = $('btnSweepExpired');
+     if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Sweeping…';
+     }
+     try {
+      let purgedServer = 0;
+      try {
+       const swRes = await apiFetch('/api/sweep-expired', { method: 'POST' });
+       if (swRes && swRes.ok) {
+        const swJson = await swRes.json().catch(() => null);
+        if (swJson && swJson.purged) purgedServer = swJson.purged;
+       }
+      } catch (e) {}
+      let purgedRAM = 0;
+      for (const no in allBills) {
+       if (isRecordExpired(allBills[no])) {
+        delete allBills[no];
+        purgedRAM++;
+       }
+      }
+      for (const k of ['lz', 'ksc', 'sg']) {
+       if (memDrafts[k]) {
+        const before = memDrafts[k].length;
+        memDrafts[k] = memDrafts[k].filter(d => !isRecordExpired(d));
+        purgedRAM += (before - memDrafts[k].length);
+       }
+      }
+      await saveEncryptedVault(true);
+      lastSyncSig = computeSyncSig();
+      if(key&&B[key])draw();else home();
+      renderDrafts();
+      if ($('cal') && !$('cal').hidden) renderCal(0);
+      msg(`✓ Expiration sweep done: ${purgedServer} server, ${purgedRAM} session records purged`);
+     } catch(err) {
+      msg('Sweep notice: ' + (err.message || 'Complete'));
+     } finally {
+      if (btn) {
+       btn.disabled = false;
+       btn.textContent = 'Sweep Expired Now';
       }
      }
-     await saveEncryptedVault(true);
-     if(key&&B[key])draw();else home();
-     renderDrafts();
-     if ($('cal') && !$('cal').hidden) renderCal(0);
-     msg(`✓ Expiration sweep done: ${purgedServer} server, ${purgedRAM} session records purged`);
-    } catch(err) {
-     msg('Sweep notice: ' + (err.message || 'Complete'));
-    } finally {
-     if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Sweep Expired Now';
-     }
     }
-   }
- } catch(err) {
-  msg('Reset error: ' + (err.message || 'Action failed'));
-  closeConfirmModal();
+  } catch(err) {
+   msg('Reset error: ' + (err.message || 'Action failed'));
+   closeConfirmModal();
+  } finally {
+   writeSyncBusy--;
+  }
+ } finally {
+  cpmBusy = false;
  }
 }
 
