@@ -871,11 +871,22 @@ try {
 
 function updateSyncUI(status, label) {
   const dot = $('syncDot');
-  if (!dot) return;
-  const isOnlineStatus = (status === 'online');
-  const isConnecting = (status === 'connecting');
-  dot.className = 'sync-dot ' + (isOnlineStatus ? 'sync-online' : (isConnecting ? 'sync-connecting' : 'sync-offline'));
-  dot.title = isOnlineStatus ? 'Saved online (Encrypted)' : (isConnecting ? 'Connecting to cloud database…' : 'Not saved online (Local session only)');
+  if (dot) {
+    const isOnlineStatus = (status === 'online');
+    const isConnecting = (status === 'connecting');
+    dot.className = 'sync-dot ' + (isOnlineStatus ? 'sync-online' : (isConnecting ? 'sync-connecting' : 'sync-offline'));
+    dot.title = isOnlineStatus ? (label || 'Saved online (Encrypted)') : (isConnecting ? 'Connecting to database…' : 'Not saved online (Local session only)');
+  }
+  const cst = $('cloudStatusTxt');
+  if (cst) {
+    if (isFirebaseConfigured()) {
+      cst.textContent = 'Connected to Firebase Cloud Firestore (AES-256-GCM encrypted). Live cross-device sync active.';
+    } else if (serverApiAvailable === true) {
+      cst.textContent = 'Connected to local LAN server (db.json). Live cross-device sync is active across devices on this network.';
+    } else {
+      cst.textContent = 'Cloud database not configured yet (add your Firebase credentials in firebase-config.js for cross-device sync on Vercel). Saved encrypted in this browser only.';
+    }
+  }
 }
 
 async function decryptAllInMemory() {
@@ -1080,6 +1091,7 @@ async function initSync() {
 
   // Render local/vault state immediately without blocking on cloud requests
   if (vault || serverOk) refreshView();
+  lastSyncSig = computeSyncSig();
 
   // 2. Load from Cloud Firestore in parallel if configured
   if (isFirebaseConfigured()) {
@@ -1149,7 +1161,129 @@ async function initSync() {
     updateSyncUI('local', 'Not saved online (Local session only)');
   }
   refreshView();
+  lastSyncSig = computeSyncSig();
 }
+
+let pullSyncBusy = false;
+let lastSyncSig = '';
+function computeSyncSig() {
+  const billCount = Object.keys(allBills || {}).length;
+  const cStr = ['lz', 'ksc', 'sg'].map(k => k + ':' + JSON.stringify(ctr[k] || {}) + ':' + issuedN(k, String(nowYear()))).join('|');
+  const dStr = ['lz', 'ksc', 'sg'].map(k => (memDrafts[k] || []).length).join(',');
+  return billCount + '#' + cStr + '#' + dStr;
+}
+
+async function pullSyncUpdates() {
+  if (!everUnlocked || !$('lock').hidden || !getActiveEncryptionKey() || pullSyncBusy) return;
+  if (serverApiAvailable === false && !isFirebaseConfigured()) return;
+  pullSyncBusy = true;
+  try {
+    let updated = false;
+    let serverOk = false;
+    let cloudOk = false;
+
+    if (serverApiAvailable !== false) {
+      try {
+        const res = await apiFetch('/api/data', { cache: 'no-store' });
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && json.ok && json.data) {
+            const d = json.data;
+            if (d.counters) {
+              for (const k of ['lz', 'ksc', 'sg']) {
+                ctr[k] = d.counters[k] ? Object.assign({}, d.counters[k]) : {};
+              }
+            }
+            if (d.bills && typeof d.bills === 'object') {
+              const nextBills = {};
+              for (const no in d.bills) {
+                const b = d.bills[no];
+                if (b && !isRecordExpired(b)) nextBills[no] = b;
+              }
+              allBills = nextBills;
+              window.allBills = allBills;
+              rebuildIssuedFromBills();
+            }
+            if (d.drafts) {
+              for (const k of ['lz', 'ksc', 'sg']) {
+                memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
+              }
+            }
+            serverOk = true;
+            updated = true;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (isFirebaseConfigured()) {
+      try {
+        await ensureAuthenticatedSession();
+        const [cloudSettings, cloudBills, cloudDrafts] = await Promise.all([
+          getSettings(),
+          getBills(),
+          getDrafts()
+        ]);
+        if (cloudSettings && cloudSettings.counters) {
+          for (const k of ['lz', 'ksc', 'sg']) {
+            ctr[k] = ctr[k] || {};
+            const sc = cloudSettings.counters[k] || {};
+            for (const y in sc) {
+              if (!ctr[k][y] || Number(sc[y]) > Number(ctr[k][y])) ctr[k][y] = sc[y];
+            }
+          }
+        }
+        if (cloudBills && typeof cloudBills === 'object') {
+          for (const no in cloudBills) {
+            const b = cloudBills[no];
+            if (b && !isRecordExpired(b)) allBills[no] = b;
+          }
+          window.allBills = allBills;
+          rebuildIssuedFromBills();
+        }
+        if (cloudDrafts) {
+          for (const k of ['lz', 'ksc', 'sg']) {
+            const merged = [...(memDrafts[k] || [])];
+            for (const dr of (cloudDrafts[k] || [])) {
+              if (!isRecordExpired(dr) && !merged.some(m => m.id === dr.id || m.no === dr.no)) merged.push(dr);
+            }
+            memDrafts[k] = merged;
+          }
+        }
+        cloudOk = true;
+        updated = true;
+      } catch (e) {}
+    }
+
+    isOnline = serverOk || cloudOk;
+    updateSyncUI(isOnline ? 'online' : 'local', serverOk && !cloudOk ? 'Saved on server (db.json)' : 'Saved online (Encrypted)');
+
+    if (updated) {
+      const sig = computeSyncSig();
+      if (sig !== lastSyncSig) {
+        lastSyncSig = sig;
+        await saveEncryptedVault();
+        if (!key) {
+          if (!$('home').hidden) home();
+        } else {
+          if (document.activeElement !== $('no') && !editNo && !manualNo) {
+            draw();
+          } else {
+            liveTotal();
+          }
+          renderDrafts();
+        }
+        if ($('cal') && !$('cal').hidden) renderCal(0);
+      }
+    }
+  } finally {
+    pullSyncBusy = false;
+  }
+}
+
+window.addEventListener('focus', () => { pullSyncUpdates(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullSyncUpdates(); });
+setInterval(() => { if (!document.hidden) pullSyncUpdates(); }, 5000);
 
 async function syncSaveBill(bData) {
   const retention = getConfiguredRetentionYears();
@@ -1195,15 +1329,20 @@ async function syncSaveBill(bData) {
   if (isFirebaseConfigured()) {
     try {
       const retention = getConfiguredRetentionYears();
-      await saveBill(bData, retention);
+      const tasks = [saveBill(bData, retention)];
+      if (bData.isCounted) {
+        tasks.push(saveSettings({ counters: ctr, retentionYears: retention }).catch(()=>{}));
+      }
+      await Promise.all(tasks);
       cloudSaved = true;
     } catch (e) {
       console.warn('Cloud saveBill notice:', e.message);
     }
   }
 
+  lastSyncSig = computeSyncSig();
   isOnline = serverSaved || cloudSaved;
-  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? 'Saved online' : 'Not saved online (Local session only)');
+  updateSyncUI(isOnline ? 'online' : 'local', isOnline ? (serverSaved && !cloudSaved ? 'Saved on server (db.json)' : 'Saved online (Encrypted)') : 'Not saved online (Local session only)');
 }
 
 function syncCountBill(k, no, y, nextCount) {
@@ -1371,6 +1510,7 @@ function draw(){liveTotal();
 }
 function route(){
  const k=location.hash.slice(1);
+ if(everUnlocked&&$('lock').hidden)pullSyncUpdates();
  if(!B[k]){key=null;$('app').hidden=true;$('home').hidden=false;document.title='Billing';home();enter($('home'));window.scrollTo(0,0);return}
  $('home').hidden=true;$('app').hidden=false;enter($('app'));
  if(key!==k){key=k;biz=loadBiz(k);fillBizForm();resetForm()}
@@ -1392,8 +1532,8 @@ function onDateChange(){
 ['input','change'].forEach(ev=>$('date').addEventListener(ev,onDateChange));
 ['cid','to','cm','by','gstOn','gstRate','disOn','disVal','disType','accOn'].forEach(i=>['input','change'].forEach(ev=>$(i).addEventListener(ev,()=>{syncOpt();draw()})));
 document.querySelectorAll('[data-b]').forEach(e=>e.addEventListener('input',()=>{biz[e.dataset.b]=e.value;saveBiz(key);draw()}));
-function countBill(){
- if(!items.some(x=>x.d||x.a))return'';
+async function countBill(){
+ if(!items.some(x=>x.d||(x.a!==''&&x.a!=null)))return'';
  const no=curNo(),y=yr();
  const mm=no.match(new RegExp('^'+y+B[key].code+'(\\d+)$','i'));
  const numPart=mm?+mm[1]:0;
@@ -1405,12 +1545,13 @@ function countBill(){
  const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
  const record={key:key,no:no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f:snap()};
- syncSaveBill(record);
  editId=no;
  editNo=no;
  manualNo=no;
  liveTotal();
  if($('delBillBtn'))$('delBillBtn').style.display='inline-flex';
+ await syncSaveBill(record);
+ liveTotal();
  if(already)return'Bill '+no+' saved – total bills '+y+': '+issuedN(key,y);
  return'Counted '+no+' – total bills '+y+': '+issuedN(key,y);
 }
@@ -1583,7 +1724,11 @@ $('no').addEventListener('keydown',e=>{
  }
 });
 
-$('print').onclick=()=>{const n=countBill();if(n)msg(n);window.print()};
+$('print').onclick=async()=>{
+ const btn=$('print');btn.disabled=true;btn.classList.add('busy');
+ try{const n=await countBill();if(n)msg(n)}finally{btn.disabled=false;btn.classList.remove('busy')}
+ window.print();
+};
 const WEEK=7*864e5;
 async function putDr(d, onlyKey = null, onlyDraft = null, skipVault = false){
  memDrafts=d;
@@ -1745,8 +1890,8 @@ $('pdf').onclick=async()=>{
   }
   const blob=pdf.output('blob'),name=curNo().replace(/[^\w.-]+/g,'_')+'.pdf';
   const dl=window.claude&&claude.use?await claude.use('downloads'):null;
-  if(dl){await dl.save({filename:name,data:blob});const n=countBill();msg('PDF saved: '+name+(n?' · '+n:''));burst(btn)}
-  else{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);const n=countBill();msg('PDF downloaded: '+name+(n?' · '+n:''));burst(btn)}
+  if(dl){await dl.save({filename:name,data:blob});const n=await countBill();msg('PDF saved: '+name+(n?' · '+n:''));burst(btn)}
+  else{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);const n=await countBill();msg('PDF downloaded: '+name+(n?' · '+n:''));burst(btn)}
  }catch(e){msg(e&&e.code==='declined'?'Save cancelled':'Could not make the PDF. Use Print and choose Save as PDF.')}
  finally{window.scrollTo(oldX,oldY);btn.disabled=false;btn.classList.remove('busy');}
 };
