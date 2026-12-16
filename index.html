@@ -391,7 +391,7 @@ body.locked .home,body.locked .wrap{filter:none}
 .cpm-dots{display:flex;gap:12px;justify-content:center;padding:10px 18px;border-radius:16px;background:color-mix(in srgb,var(--bg) 60%,transparent);border:1px solid var(--bd)}
 .cpm-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--bd);display:inline-block;transition:all .2s cubic-bezier(.3,1.4,.5,1)}
 .cpm-dots i.on{background:var(--ac);border-color:var(--ac);transform:scale(1.15);box-shadow:0 0 10px color-mix(in srgb,var(--ac) 60%,transparent)}
-#cpmPinInput{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#cpmPinInput{position:absolute;inset:0;opacity:.01;color:transparent;caret-color:transparent;cursor:pointer;width:100%;height:100%;font-size:16px}
 .cpm-err{color:#ff6b6b;font-size:12px;font-weight:600;margin-bottom:14px;animation:fade .2s}
 .cpm-actions{display:flex;gap:10px;justify-content:center;margin-top:14px}
 .cpm-cancel-btn{padding:8px 18px;border-radius:12px;font-size:13px;font-weight:600}
@@ -579,7 +579,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
   <p class="cpm-desc" id="cpmDesc">This action cannot be undone. Enter your 4-digit PIN to confirm.</p>
   <div class="cpm-pin-wrap">
    <div class="cpm-dots" id="cpmDots"><i></i><i></i><i></i><i></i></div>
-   <input type="password" id="cpmPinInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4-digit PIN">
+   <input type="password" id="cpmPinInput" name="billpay_confirm_pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" aria-label="4-digit PIN">
   </div>
   <div class="cpm-err" id="cpmErr" hidden>Incorrect password. Authorization failed.</div>
   <div class="cpm-actions">
@@ -1621,33 +1621,40 @@ function renderDrafts(){
  $('drafts').innerHTML=l.map(d=>{const left=Math.max(1,Math.ceil((d.at+WEEK-n)/864e5));return`<div class="dr"><div class="i"><b>${esc(d.no)}</b><small>${esc((d.f.to||'No customer').split('\n')[0])} · ₹${calcTotal(d.f).toLocaleString('en-IN',{maximumFractionDigits:2})} · ${left} day${left>1?'s':''} left</small></div><button type="button" data-open="${esc(d.id)}">Open</button><button type="button" data-del="${esc(d.id)}">×</button></div>`}).join('');
  $('editBanner').hidden=!editId;if(editId)$('editBanner').textContent='Editing a saved draft. “Save & new bill” will update it.';
 }
+async function executeDeleteDraft(payload){
+ if(!payload||!payload.id)return;
+ const dk=payload.key,dx=payload.id,row=payload.row,d=getDr();
+ const drItem=(d[dk]||[]).find(z=>z.id===dx);
+ d[dk]=(d[dk]||[]).filter(z=>z.id!==dx);
+ try{
+  await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:dk,id:dx,no:drItem?drItem.no:''})}).catch(()=>{});
+  if(isFirebaseConfigured())await deleteDraft(dk, dx);
+  if(drItem&&drItem.no){
+   if(isFirebaseConfigured())await deleteDraft(dk, drItem.no);
+   if(allBills&&allBills[drItem.no]){
+    delete allBills[drItem.no];
+    rebuildIssuedFromBills();
+    const dYr=yr();
+    if(ctr[dk])ctr[dk][dYr]=maxBilledInYear(dk,dYr)+1;
+    await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
+    if(isFirebaseConfigured())await deleteBill(drItem.no);
+   }
+  }
+  await saveEncryptedVault();
+ }catch(err){}
+ if(editId===dx){editId=null;editNo=null;draw()}
+ liveTotal();
+ if(row&&!RM){row.classList.add('gone');setTimeout(renderDrafts,260)}else renderDrafts();
+ if($('cal')&&!$('cal').hidden)renderCal(0);
+ msg('✓ Draft deleted');
+}
 $('drafts').addEventListener('click',async e=>{
  const o=e.target.dataset.open,x=e.target.dataset.del,d=getDr();
  if(o){const r=(d[key]||[]).find(z=>z.id===o);if(!r)return;const f=r.f||{};$('date').value=f.date||todayStr();$('cid').value=f.cid||defCid($('date').value);$('to').value=f.to||'';$('cm').value=f.cm||'';$('by').value=f.by||'SUJITH P';items=Array.isArray(f.items)&&f.items.length?JSON.parse(JSON.stringify(f.items)):[{d:'',a:''}];renderItems();$('gstOn').checked=!!f.gstOn;$('gstRate').value=f.gstRate!=null?f.gstRate:18;$('disOn').checked=!!f.disOn;$('disVal').value=f.disVal!=null?f.disVal:0;$('disType').value=f.disType||'p';$('accOn').checked=!!f.accOn;syncOpt();editId=r.id;editNo=r.no;manualNo=r.no;if($('no'))$('no').value=r.no;draw();renderDrafts();window.scrollTo(0,0)}
  if(x){
   const row=e.target.closest('.dr');
   const drItem=(d[key]||[]).find(z=>z.id===x);
-  d[key]=(d[key]||[]).filter(z=>z.id!==x);
-  try{
-   await apiFetch('/api/delete-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,id:x,no:drItem?drItem.no:''})}).catch(()=>{});
-   if(isFirebaseConfigured())await deleteDraft(key, x);
-   if(drItem&&drItem.no){
-    if(isFirebaseConfigured())await deleteDraft(key, drItem.no);
-    if(allBills&&allBills[drItem.no]){
-     delete allBills[drItem.no];
-     rebuildIssuedFromBills();
-     const dYr=yr();
-     if(ctr[key])ctr[key][dYr]=maxBilledInYear(key,dYr)+1;
-     await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
-     if(isFirebaseConfigured())await deleteBill(drItem.no);
-    }
-   }
-   await saveEncryptedVault();
-  }catch(err){}
-  if(editId===x){editId=null;editNo=null;draw()}
-  liveTotal();
-  if(row&&!RM){row.classList.add('gone');setTimeout(renderDrafts,260)}else renderDrafts();
-  msg('✓ Draft deleted');
+  openConfirmModal('deleteDraft',{key,id:x,no:drItem?drItem.no:'',row});
  }
 });
 $('next').onclick = async () => {
@@ -2225,7 +2232,7 @@ $('cNext').onclick=()=>{calM.m++;if(calM.m>11){calM.m=0;calM.y++}renderCal(1)};
 $('cToday').onclick=openCal;
 $('cClose').onclick=closeCal;
 $('cal').addEventListener('pointerdown',e=>{if(e.target===$('cal'))closeCal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cal').hidden)closeCal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cal').hidden&&(!$('confirmPinModal')||$('confirmPinModal').hidden))closeCal()});
 $('cGrid').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;calSel=b.dataset.d;renderCal(0)});
 $('cFilt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){calF=b.dataset.f;renderCal(0)}});
 $('cList').addEventListener('click',e=>{
@@ -2258,11 +2265,15 @@ let pendingSettingsAction = null;
 let pendingSettingsPayload = null;
 
 
-async function safeDeleteBill(no){
+let cpmAutoTimer = null;
+
+function safeDeleteBill(no){
  if(!no)return;
- if(!confirm('Are you sure you want to permanently delete bill '+no+'? This cannot be undone.')){
-  return;
- }
+ openConfirmModal('deleteBill', no);
+}
+
+async function executeDeleteBill(no){
+ if(!no)return;
  try{
   if(allBills&&allBills[no]){
    delete allBills[no];
@@ -2378,27 +2389,45 @@ function openConfirmModal(type, payload = null){
  const isCounters = type === 'counters';
  const isRetention = type === 'retention';
  const isSweep = type === 'sweep';
+ const isDelBill = type === 'deleteBill';
+ const isDelDraft = type === 'deleteDraft';
 
  if (isAll) {
+  $('cpmBadge').textContent = 'Authorization Required';
   $('cpmTitle').textContent = 'Reset All Data';
   $('cpmDesc').textContent = 'WARNING: This will permanently delete ALL saved bills, drafts, and counters. Enter your 4-digit PIN to confirm.';
   $('cpmConfirmBtn').textContent = 'Wipe All Data';
  } else if (isCounters) {
+  $('cpmBadge').textContent = 'Authorization Required';
   $('cpmTitle').textContent = 'Reset Bill Count';
   $('cpmDesc').textContent = 'This will reset automatic numbering sequence back to 1 for this year. Enter your 4-digit PIN to confirm.';
   $('cpmConfirmBtn').textContent = 'Reset Counters';
  } else if (isRetention) {
   const val = payload;
   const label = val === 'never' ? 'Never Expire' : (val + ' Year' + (val === '1' ? '' : 's') + ' + 1 Day');
+  $('cpmBadge').textContent = 'Authorization Required';
   $('cpmTitle').textContent = 'Change Retention Period';
   $('cpmDesc').textContent = `Change automatic data expiration to "${label}". Enter your 4-digit PIN to confirm.`;
   $('cpmConfirmBtn').textContent = 'Confirm Change';
  } else if (isSweep) {
+  $('cpmBadge').textContent = 'Authorization Required';
   $('cpmTitle').textContent = 'Purge Expired Records';
   $('cpmDesc').textContent = 'Permanently purge all records that have exceeded their retention period. Enter your 4-digit PIN to confirm.';
   $('cpmConfirmBtn').textContent = 'Purge Now';
+ } else if (isDelBill) {
+  $('cpmBadge').textContent = 'Protected Delete';
+  $('cpmTitle').textContent = 'Delete Bill ' + String(payload || '');
+  $('cpmDesc').textContent = `This will permanently delete bill ${payload}. Enter your 4-digit PIN to confirm.`;
+  $('cpmConfirmBtn').textContent = 'Delete Bill';
+ } else if (isDelDraft) {
+  $('cpmBadge').textContent = 'Protected Delete';
+  $('cpmTitle').textContent = 'Delete Saved Draft';
+  $('cpmDesc').textContent = 'Permanently delete this saved draft' + (payload && payload.no ? ' (' + payload.no + ')' : '') + '? Enter your 4-digit PIN to confirm.';
+  $('cpmConfirmBtn').textContent = 'Delete Draft';
  }
 
+ clearTimeout(cpmAutoTimer);
+ cpmAutoTimer = null;
  $('cpmConfirmBtn').disabled = true;
  $('cpmErr').hidden = true;
  $('cpmCard').classList.remove('shake');
@@ -2410,6 +2439,8 @@ function openConfirmModal(type, payload = null){
 }
 
 function closeConfirmModal(){
+ clearTimeout(cpmAutoTimer);
+ cpmAutoTimer = null;
  $('confirmPinModal').hidden = true;
  if (pendingSettingsAction === 'retention' && $('retentionSelect')) {
   $('retentionSelect').value = String(getConfiguredRetentionYears());
@@ -2462,26 +2493,36 @@ if ($('btnSweepExpired')) {
 }
 
 $('cpmPinInput').addEventListener('input', () => {
+ clearTimeout(cpmAutoTimer);
+ cpmAutoTimer = null;
  const val = $('cpmPinInput').value.replace(/\D/g, '').slice(0, 4);
  $('cpmPinInput').value = val;
  renderCpmDots(val);
  $('cpmErr').hidden = true;
  $('cpmConfirmBtn').disabled = val.length !== 4;
  if (val.length === 4) {
-  setTimeout(() => handleConfirmAction(), 150);
+  cpmAutoTimer = setTimeout(() => handleConfirmAction(), 150);
  }
 });
 
 $('cpmPinInput').addEventListener('keydown', e => {
  if (e.key === 'Enter' && $('cpmPinInput').value.length === 4) {
   e.preventDefault();
+  clearTimeout(cpmAutoTimer);
+  cpmAutoTimer = null;
   handleConfirmAction();
  }
 });
 
-$('cpmConfirmBtn').addEventListener('click', () => handleConfirmAction());
+$('cpmConfirmBtn').addEventListener('click', () => {
+ clearTimeout(cpmAutoTimer);
+ cpmAutoTimer = null;
+ handleConfirmAction();
+});
 
 async function handleConfirmAction(){
+ clearTimeout(cpmAutoTimer);
+ cpmAutoTimer = null;
  const st=getLockGuardState();
  if(st.locked){lockNow();return;}
  const pin = $('cpmPinInput').value.trim();
@@ -2594,6 +2635,14 @@ async function handleConfirmAction(){
       console.warn('saveSettings notice:', err.message);
      });
     }
+   } else if (pendingSettingsAction === 'deleteBill') {
+    const billNo = pendingSettingsPayload;
+    closeConfirmModal();
+    await executeDeleteBill(billNo);
+   } else if (pendingSettingsAction === 'deleteDraft') {
+    const draftPayload = pendingSettingsPayload;
+    closeConfirmModal();
+    await executeDeleteDraft(draftPayload);
    } else if (pendingSettingsAction === 'sweep') {
     closeConfirmModal();
     const btn = $('btnSweepExpired');
