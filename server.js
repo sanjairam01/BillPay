@@ -298,12 +298,13 @@ const server = http.createServer(async (req, res) => {
       const payload = await parseJsonBody(req);
       const { key, id, no } = payload;
       const data = loadData();
+      const targetUpper = no ? String(no).toUpperCase() : '';
       if (key && data.drafts[key]) {
-        data.drafts[key] = (data.drafts[key] || []).filter(d => d.id !== id && (!no || d.no !== no));
+        data.drafts[key] = (data.drafts[key] || []).filter(d => d.id !== id && (!targetUpper || String(d.no || '').toUpperCase() !== targetUpper));
       } else {
         for (const k of ['lz', 'ksc', 'sg']) {
           if (Array.isArray(data.drafts[k])) {
-            data.drafts[k] = data.drafts[k].filter(d => d.id !== id && (!no || d.no !== no));
+            data.drafts[k] = data.drafts[k].filter(d => d.id !== id && (!targetUpper || String(d.no || '').toUpperCase() !== targetUpper));
           }
         }
       }
@@ -321,14 +322,18 @@ const server = http.createServer(async (req, res) => {
       }
       const data = loadData();
       data.bills = data.bills || {};
-      const removed = data.bills[no];
-      if (removed) {
-        delete data.bills[no];
+      const targetUpper = String(no).toUpperCase();
+      let removed = null;
+      for (const bKey of Object.keys(data.bills)) {
+        if (String(bKey).toUpperCase() === targetUpper) {
+          removed = data.bills[bKey];
+          delete data.bills[bKey];
+        }
       }
       // Also remove matching draft if any
       for (const k of ['lz', 'ksc', 'sg']) {
         if (Array.isArray(data.drafts[k])) {
-          data.drafts[k] = data.drafts[k].filter(d => d.id !== no && d.no !== no);
+          data.drafts[k] = data.drafts[k].filter(d => d.id !== no && String(d.no || '').toUpperCase() !== targetUpper);
         }
       }
       // Recompute counter for the affected business/year cleanly

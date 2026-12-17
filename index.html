@@ -1202,7 +1202,8 @@ function computeSyncSig() {
   const billCount = Object.keys(allBills || {}).length;
   const cStr = ['lz', 'ksc', 'sg'].map(k => k + ':' + JSON.stringify(ctr[k] || {}) + ':' + issuedN(k, String(nowYear()))).join('|');
   const dStr = ['lz', 'ksc', 'sg'].map(k => (memDrafts[k] || []).length).join(',');
-  return billCount + '#' + cStr + '#' + dStr;
+  const bStr = ['lz', 'ksc', 'sg'].map(k => JSON.stringify((B[k] && B[k].def) || {})).join('|');
+  return billCount + '#' + cStr + '#' + dStr + '#' + getConfiguredRetentionYears() + '#' + bStr;
 }
 
 async function pullSyncUpdates() {
@@ -1262,6 +1263,16 @@ async function pullSyncUpdates() {
           memDrafts[k] = (d.drafts[k] || []).filter(dr => !isRecordExpired(dr));
         }
       }
+      if (d.biz) {
+        for (const k in d.biz) {
+          if (B[k] && d.biz[k]) Object.assign(B[k].def, d.biz[k]);
+        }
+      }
+      if (d.settings && d.settings.retentionYears) {
+        setConfiguredRetentionYears(d.settings.retentionYears);
+        if ($('retentionSelect')) $('retentionSelect').value = String(d.settings.retentionYears);
+        updateRetentionDesc();
+      }
       updated = true;
     }
 
@@ -1281,6 +1292,10 @@ async function pullSyncUpdates() {
         if (!key) {
           if (!$('home').hidden) home(false);
         } else {
+          if (!(document.activeElement && document.activeElement.hasAttribute('data-b'))) {
+            biz = loadBiz(key);
+            fillBizForm();
+          }
           if (document.activeElement !== $('no') && !editNo && !manualNo) {
             draw();
           } else {
@@ -1817,34 +1832,47 @@ $('drafts').addEventListener('click',async e=>{
  }
 });
 $('next').onclick = async () => {
- if(!items.some(x=>x.d||x.a)){msg('Add at least one item first');return}
- const d=getDr();d[key]=d[key]||[];const f=snap(),no=curNo(),y=yr();
- issued[key]=issued[key]||{};
- const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
- if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
- const existingDraft=editId?(d[key]||[]).find(z=>z.id===editId||(editNo&&String(z.no).toUpperCase()===String(editNo).toUpperCase())||String(z.no).toUpperCase()===String(no).toUpperCase()):null;
- let savedDraftObj = existingDraft;
- if(existingDraft||(editId&&String(editId).toUpperCase()===String(no).toUpperCase())){
-  if(existingDraft){existingDraft.f=f;existingDraft.at=Date.now();existingDraft.no=no}
-  else{savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};d[key].push(savedDraftObj)}
-  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
-  msg('Bill '+no+' updated · total bills '+y+': '+issuedN(key,y));
- }else{
-  savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};
-  d[key].push(savedDraftObj);
-  const mm=no.match(new RegExp('^'+y+B[key].code+'(\\d+)$','i'));
-  const numPart=mm?+mm[1]:0;
-  if(numPart>0){
-   ctr[key]=ctr[key]||{};
-   if(numPart+1>(ctr[key][y]||0))ctr[key][y]=numPart+1;
+ const btn=$('next');
+ if(btn.disabled)return;
+ if(!items.some(x=>x.d||(x.a!==''&&x.a!=null))){msg('Add at least one item first');return}
+ btn.disabled=true;btn.classList.add('busy');
+ try{
+  const d=getDr();d[key]=d[key]||[];const f=snap(),no=curNo(),y=yr();
+  issued[key]=issued[key]||{};
+  const already=Object.values(issued[key]||{}).some(a=>a.some(x=>String(x).toUpperCase()===String(no).toUpperCase()));
+  if(!already){(issued[key][y]=issued[key][y]||[]).push(no);putIssued()}
+  const existingDraft=editId?(d[key]||[]).find(z=>z.id===editId||(editNo&&String(z.no).toUpperCase()===String(editNo).toUpperCase())||String(z.no).toUpperCase()===String(no).toUpperCase()):null;
+  let savedDraftObj = existingDraft;
+  if(existingDraft||(editId&&String(editId).toUpperCase()===String(no).toUpperCase())){
+   if(existingDraft){existingDraft.f=f;existingDraft.at=Date.now();existingDraft.no=no}
+   else{savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};d[key].push(savedDraftObj)}
+   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
+   msg('Bill '+no+' updated · total bills '+y+': '+issuedN(key,y));
+  }else{
+   savedDraftObj={id:String(Date.now()),no:no,at:Date.now(),f:f};
+   d[key].push(savedDraftObj);
+   const mm=no.match(new RegExp('^'+y+B[key].code+'(\\d+)$','i'));
+   const numPart=mm?+mm[1]:0;
+   if(numPart>0){
+    ctr[key]=ctr[key]||{};
+    if(numPart+1>(ctr[key][y]||0))ctr[key][y]=numPart+1;
+   }
+   await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
+   msg('Saved bill '+no+' · total bills '+y+': '+issuedN(key,y));
   }
-  await syncSaveBill({key,no,year:y,updatedYear:nowYear(),at:Date.now(),isCounted:true,f});
-  msg('Saved bill '+no+' · total bills '+y+': '+issuedN(key,y));
+  await putDr(d,key,savedDraftObj,true);burst(btn);resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
+ }finally{
+  btn.disabled=false;btn.classList.remove('busy');
  }
- await putDr(d,key,savedDraftObj,true);burst($('next'));resetForm();draw();renderDrafts();window.scrollTo(0,0);const p=document.querySelector('.panel');if(p)p.scrollTop=0;
 };
 $('pdf').onclick=async()=>{
- const btn=$('pdf');btn.disabled=true;btn.classList.add('busy');msg('Preparing PDF…');
+ const btn=$('pdf');
+ if(btn.disabled)return;
+ if(typeof html2canvas!=='function'||!window.jspdf||!window.jspdf.jsPDF){
+  msg('PDF library still loading — try again in a second or use Print.');
+  return;
+ }
+ btn.disabled=true;btn.classList.add('busy');msg('Preparing PDF…');
  const oldX=window.scrollX,oldY=window.scrollY;
  window.scrollTo(0,0);
  try{
@@ -2228,7 +2256,7 @@ function mk(el){el.innerHTML=cardHTML()+cardHTML()+'<span class="cl">:</span>'+c
 function setD(el,s){el.querySelectorAll('.fcard').forEach((f,i)=>{
  const v=s[i],old=f.dataset.v;if(old===v)return;f.dataset.v=v;
  const val=f.querySelector('.fval');if(val)val.textContent=v;
- if(old!==undefined&&!RMq){f.classList.remove('ch');void f.offsetWidth;f.classList.add('ch')}
+ if(old!==undefined&&!RMq){f.classList.remove('ch');requestAnimationFrame(()=>{if(f.isConnected)f.classList.add('ch')})}
 })}
 function buildFace(svg){
  let s='<circle cx="100" cy="100" r="97" class="fr"/><circle cx="100" cy="100" r="92" class="fb"/><circle class="arc" cx="100" cy="100" r="92" pathLength="60"/>';
