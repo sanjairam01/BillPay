@@ -1509,11 +1509,12 @@ function draw(){liveTotal();
  const b=biz,k=key,no=curNo(),by=$('by').value;
  if(document.activeElement!==$('no'))$('no').value=no;if(no!==lastNo){lastNo=no;const n=$('no');n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}
   if($('delBillBtn')){
-   const hasBill=!!((allBills&&allBills[no])||(editNo&&allBills[editNo]));
+   const noU=String(no||'').toUpperCase(),editU=editNo?String(editNo).toUpperCase():'';
+   const hasBill=!!(allBills&&Object.keys(allBills).some(bk=>{const bu=String(bk).toUpperCase();return bu===noU||(editU&&bu===editU);}));
    $('delBillBtn').style.display=hasBill?'inline-flex':'none';
   }$('bn').textContent=B[k].name+(B[k].sub?' – '+B[k].sub:'');document.title='Bill '+no;
  let t=0;
- const filled=items.filter(x=>x.d||x.a);
+ const filled=items.filter(x=>x.d||(x.a!==''&&x.a!=null));
  let rows=filled.map(x=>{t+=Number(x.a)||0;return`<tr><td>${esc(x.d)}</td><td>${x.a===''?'':Number(x.a).toLocaleString('en-IN')}</td></tr>`}).join('');
  const q=by.replace(/\w\S*/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase());
  $('bill').innerHTML=`<div class="hd"><div class="brand">${B[k].logo?`<img alt="" src="${B[k].logo}">`:''}<div><b>${esc(B[k].name)}</b>${B[k].sub?`<span>${esc(B[k].sub)}</span>`:''}${b.tag?`<span>${esc(b.tag)}</span>`:''}</div></div><div class="ti">Bill/Invoice</div></div>
@@ -1743,7 +1744,9 @@ $('no').addEventListener('keydown',e=>{
 });
 
 $('print').onclick=async()=>{
- const btn=$('print');btn.disabled=true;btn.classList.add('busy');
+ const btn=$('print');
+ if(btn.disabled)return;
+ btn.disabled=true;btn.classList.add('busy');
  try{const n=await countBill();if(n)msg(n)}finally{btn.disabled=false;btn.classList.remove('busy')}
  window.print();
 };
@@ -1806,7 +1809,7 @@ async function executeDeleteDraft(payload){
     if(String(kNo).toUpperCase()===targetUp)delete allBills[kNo];
    }
    rebuildIssuedFromBills();
-   const dYr=yr();
+   const dYr=(drItem&&((drItem.f&&drItem.f.date&&drItem.f.date.slice(0,4))||(String(drItem.no||'').match(/^(\d{4})/)||[])[1]))||yr();
    if(ctr[dk])ctr[dk][dYr]=maxBilledInYear(dk,dYr)+1;
    await apiFetch('/api/delete-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no:drItem.no})}).catch(()=>{});
   }else{
@@ -2443,14 +2446,13 @@ $('cList').addEventListener('click',e=>{
  const found=bills.find(b=>b.no===no);
  if(!found)return;
  closeCal();
- location.hash='#'+found.key;
- setTimeout(()=>{
-  $('no').value=found.no;
-  applyBillLookup(found.no,true);
-  window.scrollTo(0,0);
-  const panel=document.querySelector('.panel');
-  if(panel)panel.scrollTop=0;
- },100);
+ if(location.hash!=='#'+found.key)location.hash='#'+found.key;
+ if(key!==found.key)route();
+ $('no').value=found.no;
+ applyBillLookup(found.no,true);
+ window.scrollTo(0,0);
+ const panel=document.querySelector('.panel');
+ if(panel)panel.scrollTop=0;
 });
 
 
@@ -2471,18 +2473,16 @@ async function executeDeleteBill(no){
  writeSyncBusy++; syncEpoch++;
  try{
   const targetUp=String(no).toUpperCase();
+  let removedBill=null;
   if(allBills){
    for(const kNo of Object.keys(allBills)){
-    if(String(kNo).toUpperCase()===targetUp)delete allBills[kNo];
-   }
-  }
-  for (const k in issued) {
-   for (const y in issued[k]) {
-    if (Array.isArray(issued[k][y])) {
-     issued[k][y] = issued[k][y].filter(item => String(item).toUpperCase() !== targetUp);
+    if(String(kNo).toUpperCase()===targetUp){
+     if(!removedBill)removedBill=allBills[kNo];
+     delete allBills[kNo];
     }
    }
   }
+  rebuildIssuedFromBills();
   putIssued();
 
   for(const k of ['lz','ksc','sg']){
@@ -2491,8 +2491,8 @@ async function executeDeleteBill(no){
    }
   }
 
-  const delKey=(targetUp.includes('KSC')?'ksc':targetUp.includes('SG')?'sg':'lz');
-  const delYr=(no.match(/^(\d{4})/)||[])[1]||String(nowYear());
+  const delKey=(removedBill&&removedBill.key&&B[removedBill.key])?removedBill.key:(targetUp.includes('KSC')?'ksc':targetUp.includes('SG')?'sg':'lz');
+  const delYr=(removedBill&&(removedBill.year||(removedBill.f&&removedBill.f.date&&removedBill.f.date.slice(0,4))))||(no.match(/^(\d{4})/)||[])[1]||String(nowYear());
   try{
    const res=await apiFetch('/api/delete-bill',{
     method:'POST',
