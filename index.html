@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' font-size='28' fill='%23fff'%3EBP%3C/text%3E%3C/svg%3E">
 <title>Bill Generator</title>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -2136,6 +2137,7 @@ async function tryUnlock(){
  const entered=p.value;
  if(!entered||entered.length<4)return;
  unlockBusy=true;
+ p.setAttribute('readonly','readonly');
  $('pwGo').disabled=true;$('pwGo').className='p busy';$('pwGo').textContent='Verifying…';
  $('otp').hidden=true;$('keyCutWrap').hidden=true;$('padlockWrap').hidden=false;$('unlockSeal').hidden=true;
  buildPadlockVisual(entered,'testing');
@@ -2143,10 +2145,11 @@ async function tryUnlock(){
  $('pwErr').hidden=true;
  const[valid]=await Promise.all([
   verifyAndUnlock(entered),
-  new Promise(r=>setTimeout(r,820))
+  new Promise(r=>setTimeout(r,640))
  ]);
  if(valid){
   resetPinAttempts();
+  const preSyncPromise=(async()=>{try{await initSync()}catch(e){}})();
   buildPadlockVisual(entered,'open');
   $('pwGo').className='p ok';$('pwGo').textContent="✓ You're in";
   $('lg').textContent="You're in";$('lp').textContent='Perfect fit · Unlocked securely';
@@ -2158,7 +2161,7 @@ async function tryUnlock(){
    setTimeout(()=>{
     document.body.classList.remove('locked');
     $('lock').classList.add('out');
-    setTimeout(()=>{$('lock').hidden=true;resetLockVisualState();unlockBusy=false},420);
+    setTimeout(()=>{$('lock').hidden=true;resetLockVisualState();enablePw();unlockBusy=false},420);
     $('home').inert=false;
     $('app').inert=false;
     p.value='';prevPinLen=0;
@@ -2171,14 +2174,9 @@ async function tryUnlock(){
     }
     everUnlocked=true;
     lastAct=Date.now();
-    (async()=>{
-     try {
-      await initSync();
-      renderDrafts();
-     } catch(e){}
-    })();
-   },860);
-  },560);
+    preSyncPromise.then(()=>{renderDrafts();if(!key&&!$('home').hidden)home(false);});
+   },680);
+  },440);
  }else{
   const res=recordFailedPinAttempt();
   buildPadlockVisual(entered,'bad');
@@ -2189,7 +2187,7 @@ async function tryUnlock(){
   if(navigator.vibrate)navigator.vibrate(140);
   if(res.lockedUntil>Date.now()){
    setTimeout(()=>{
-    unlockBusy=false;p.value='';prevPinLen=0;
+    unlockBusy=false;p.value='';prevPinLen=0;enablePw();
     updateLockoutCountdownUI();
    },700);
   }else{
@@ -2203,9 +2201,10 @@ async function tryUnlock(){
     $('pwGo').className='p';$('pwGo').textContent='Unlock';
     $('keyHint').textContent='🔑 Every digit cuts your key';
     unlockBusy=false;
+    enablePw();
     lockRender();
     p.focus();
-   },900);
+   },800);
   }
  }
 }
@@ -2339,7 +2338,7 @@ function liveTotal(){
  const yCur=yr(),bc=$('billCountChip');
  if(bc){const bTxt=yCur+' Bills: '+issuedN(key,yCur);if(bc.textContent!==bTxt)bc.textContent=bTxt}
  const lg=B[key].logo;if($('fl').getAttribute('src')!==lg)$('fl').src=lg;
- const ok=[f.to.trim(),f.items.some(x=>x.d&&Number(x.a)>0),f.by.trim(),f.date,f.cid.trim()].filter(Boolean).length;
+ const ok=[f.to.trim(),f.items.some(x=>x.d&&(x.a!==''&&x.a!=null)),f.by.trim(),f.date,f.cid.trim()].filter(Boolean).length;
  $('pgb').style.width=(ok*20)+'%';
 }
 function countUp(){document.querySelectorAll('.cu').forEach(el=>{const to=+el.textContent;if(RM||!to)return;const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/800);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)})}
