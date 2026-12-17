@@ -354,9 +354,9 @@ body.locked .home,body.locked .wrap{filter:none}
 .clk-settings-btn svg{color:var(--ac);transition:transform .3s ease}
 .clk-settings-btn:hover svg{transform:rotate(45deg)}
 
-#settingsModal{position:fixed;inset:0;z-index:102;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 65%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
-#confirmPinModal{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 65%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
-.sm-card{width:100%;max-width:540px;max-height:88vh;overflow-y:auto;background:color-mix(in srgb,var(--card) 95%,transparent);border:1px solid var(--bd);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.1);padding:24px;animation:calPop .4s cubic-bezier(.2,.9,.3,1.15)}
+#settingsModal{position:fixed;inset:0;z-index:102;display:grid;place-items:center;padding:20px;background:rgba(8,10,16,.76);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
+#confirmPinModal{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:20px;background:rgba(8,10,16,.8);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .25s ease-out}
+.sm-card{width:100%;max-width:540px;max-height:88vh;overflow-y:auto;background:var(--card);border:1px solid var(--bd);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.15);padding:24px;animation:calPop .4s cubic-bezier(.2,.9,.3,1.15)}
 .sm-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--bd)}
 .sm-title{display:flex;align-items:center;gap:10px}
 .sm-title svg{color:var(--ac)}
@@ -415,29 +415,30 @@ body.locked .home,body.locked .wrap{filter:none}
 /* ---- advanced interactive bill calendar ---- */
 .cdt{cursor:pointer;user-select:none;padding:3px 12px 3px 6px;border-radius:999px;transition:all .25s ease}
 .cdt:hover,.cdt:focus-visible{background:color-mix(in srgb,var(--ac) 14%,transparent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 20%,transparent)}
-#cal{position:fixed;inset:0;z-index:98;display:grid;place-items:center;padding:52px 16px 20px;background:color-mix(in srgb,var(--bg) 60%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .3s ease-out}
+#cal{position:fixed;inset:0;z-index:98;display:grid;place-items:center;padding:52px 14px 16px;background:rgba(8,10,16,.78);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:calFade .3s ease-out}
 @keyframes calFade{from{opacity:0}}
-.cm{width:100%;max-width:980px;max-height:calc(100vh - 80px);overflow-y:auto;background:color-mix(in srgb,var(--card) 95%,transparent);border:1px solid var(--bd);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.3),0 2px 8px rgba(0,0,0,.1);padding:22px;animation:calPop .45s cubic-bezier(.2,.9,.3,1.15)}
+.cm{width:100%;max-width:980px;max-height:calc(100vh - 76px);overflow-y:auto;overflow-x:hidden;background:var(--card);border:1px solid var(--bd);border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.15);padding:22px;animation:calPop .45s cubic-bezier(.2,.9,.3,1.15)}
 @keyframes calPop{from{opacity:0;transform:scale(.92) translateY(18px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .chd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--bd)}
 .cth{display:flex;align-items:center;gap:8px;margin-right:auto}
-.cth h3{margin:0;font-size:20px;font-weight:700;min-width:160px;text-align:center;letter-spacing:-.01em;color:var(--tx)}
-.nv{width:36px;height:36px;display:grid;place-items:center;padding:0;font-size:20px;border-radius:50%;font-weight:700}
-.cf{display:flex;gap:6px;flex-wrap:wrap}
-.cf button{padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;transition:all .2s}
-.cf button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);box-shadow:0 2px 10px color-mix(in srgb,var(--ac) 35%,transparent)}
+.cth h3{margin:0;font-size:20px;font-weight:700;min-width:0;white-space:nowrap;text-align:center;letter-spacing:-.01em;color:var(--tx)}
+.nv{width:36px;height:36px;display:grid;place-items:center;padding:0;font-size:20px;border-radius:50%;font-weight:700;flex-shrink:0}
+.cal-filt{display:flex;gap:6px;flex-wrap:wrap;position:static;width:auto;height:auto;margin:0}
+.cal-filt button{padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;transition:all .2s}
+.cal-filt button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);box-shadow:0 2px 10px color-mix(in srgb,var(--ac) 35%,transparent)}
 #cToday{padding:6px 14px;border-radius:10px;font-size:13px}
 #cClose{width:36px;height:36px;padding:0;display:grid;place-items:center;font-size:20px;border-radius:50%}
 .cb{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
-@media(max-width:760px){.cb{grid-template-columns:1fr}}
-.dow,.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cb>*{min-width:0}
+@media(max-width:860px){.cb{grid-template-columns:1fr}.cm{padding:16px}}
+.dow,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .dow span{text-align:center;font-size:11px;font-weight:700;color:var(--mu);letter-spacing:.08em;text-transform:uppercase;padding:4px 0}
 .cg.nl{animation:slL .32s cubic-bezier(.2,.8,.3,1)}
 .cg.nr{animation:slR .32s cubic-bezier(.2,.8,.3,1)}
 @keyframes slL{from{opacity:0;transform:translateX(24px)}}
 @keyframes slR{from{opacity:0;transform:translateX(-24px)}}
 .cd0{aspect-ratio:1}
-.cg .cd{position:relative;aspect-ratio:1;min-height:48px;padding:6px;border-radius:14px;border:1px solid var(--bd);background:color-mix(in srgb,var(--ac) calc(var(--h,0)*28%),var(--card));display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;font-weight:600;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),border-color .2s,box-shadow .2s}
+.cg .cd{position:relative;aspect-ratio:1;min-width:0;min-height:42px;padding:6px;border-radius:14px;border:1px solid var(--bd);background:color-mix(in srgb,var(--ac) calc(var(--h,0)*28%),var(--card));display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;font-weight:600;cursor:pointer;transition:transform .18s cubic-bezier(.3,1.4,.5,1),border-color .2s,box-shadow .2s}
 .cg.nl .cd,.cg.nr .cd,.cg.op .cd{animation:rise .4s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i)*12ms)}
 .cg .cd:hover{transform:scale(1.08);z-index:2;border-color:var(--ac);box-shadow:0 4px 16px color-mix(in srgb,var(--ac) 20%,transparent)}
 .cd .n{font-size:14px;font-variant-numeric:tabular-nums;line-height:1}
@@ -621,7 +622,7 @@ table.btbl tfoot tr.tot-row td.sum-val{font-weight:700;padding:8px 10px;border:1
    <h3 id="cmT"></h3>
    <button type="button" class="nv" id="cNext" aria-label="Next month">›</button>
   </div>
-  <div class="cf" id="cFilt"></div>
+  <div class="cal-filt" id="cFilt"></div>
   <button type="button" id="cToday">Today</button>
   <button type="button" id="cClose" aria-label="Close">×</button>
  </div>
@@ -2267,7 +2268,7 @@ function buildFace(svg){
  s+='<line class="hH" x1="100" y1="100" x2="100" y2="58"/><line class="hM" x1="100" y1="100" x2="100" y2="36"/><line class="hS" x1="100" y1="112" x2="100" y2="26"/><circle cx="100" cy="100" r="5" class="cp"/>';
  svg.innerHTML=s;
 }
-function popToggle(o){const op=o===undefined?$('pop').hidden:o;$('pop').hidden=!op;$('isl').setAttribute('aria-expanded',op?'true':'false')}
+function popToggle(o){const op=o===undefined?$('pop').hidden:o;$('pop').hidden=!op;$('isl').setAttribute('aria-expanded',op?'true':'false');if(op)tick()}
 $('isl').addEventListener('click',()=>popToggle());
 $('isl').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();popToggle()}});
 document.addEventListener('pointerdown',e=>{if(!$('pop').hidden&&!e.target.closest('#clk'))popToggle(false)});
